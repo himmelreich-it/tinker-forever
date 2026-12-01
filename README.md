@@ -2,7 +2,7 @@
 
 Analysis tools for WoW: Forever: auction house, recipes, what is cheap to craft and profitable to sell. More to come.
 
-<a href="https://foreverdb.net"><img src="docs/foreverdb-logo.svg" alt="ForeverDB" width="20" height="20" align="absmiddle"></a> Recipe and vendor data from [ForeverDB](https://foreverdb.net).
+<a href="https://foreverdb.net">Data by <img src="docs/foreverdb-logo.svg" alt="" width="16" height="16" align="absmiddle"> ForeverDB.net</a>
 
 ## AH watcher
 
