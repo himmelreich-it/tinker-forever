@@ -1,0 +1,7 @@
+*.env
+!*.env.example
+config.toml
+items.json
+state.json
+history.db*
+__pycache__/

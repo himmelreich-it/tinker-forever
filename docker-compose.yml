@@ -1,0 +1,28 @@
+# tinker-forever: hourly AH scanner + read-only web page. Deploy with ./deploy.sh.
+# Host paths come from .env (see .env.example):
+#   TF_DATA_DIR      config.toml, items.json, state.json, history.db
+#   TF_SECRETS_FILE  BNET_*, TELEGRAM_*
+services:
+  ahwatch:
+    build: .
+    image: tinker-forever:local
+    container_name: tinker-forever-ahwatch
+    command: ["python", "ahwatch.py", "loop", "--interval", "3600"]
+    env_file: ${TF_SECRETS_FILE:?set TF_SECRETS_FILE in .env}
+    volumes:
+      - ${TF_DATA_DIR:?set TF_DATA_DIR in .env}:/data
+    restart: unless-stopped
+
+  web:
+    image: tinker-forever:local
+    container_name: tinker-forever-web
+    command: ["python", "web.py"]
+    depends_on:
+      - ahwatch
+    environment:
+      - PORT=8095
+    volumes:
+      - ${TF_DATA_DIR:?set TF_DATA_DIR in .env}:/data:ro
+    ports:
+      - "8095:8095"   # LAN/Tailscale only; no auth
+    restart: unless-stopped
