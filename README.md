@@ -2,6 +2,8 @@
 
 Analysis tools for WoW: Forever: auction house, recipes, what is cheap to craft and profitable to sell. More to come.
 
+<a href="https://foreverdb.net"><img src="docs/foreverdb-logo.svg" alt="ForeverDB" width="20" height="20" align="absmiddle"></a> Recipe and vendor data from [ForeverDB](https://foreverdb.net).
+
 ## AH watcher
 
 The first tool is a vendor-flip watcher (see `tinker-forever.md` for the site design). It runs on the home server as two containers:
