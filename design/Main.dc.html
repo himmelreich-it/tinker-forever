@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recipes · Alchemy</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0906}
+a{color:#f0c75e}a:hover{color:#ffe08a}
+.tf{font-family:'Alegreya Sans',system-ui,sans-serif;color:#e8dcc0;background:#0d0906;font-size:15px;line-height:1.4}
+.tf *{box-sizing:border-box}
+.cz{font-family:'Cinzel',Georgia,serif;letter-spacing:.02em}
+.panel{background:#18110a;border:1px solid #6b5124;border-radius:6px;box-shadow:inset 0 0 0 1px #000,0 0 0 1px #000,0 6px 18px rgba(0,0,0,.5);position:relative}
+.panel::before,.panel::after{content:"";position:absolute;width:7px;height:7px;background:#c9a24a;transform:rotate(45deg);top:-4px;border:1px solid #000}
+.panel::before{left:12px}.panel::after{right:12px}
+.side a.nav{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:4px;color:#cdbd99;text-decoration:none;font-size:15px}
+.side a.nav:hover{background:#241a0f;color:#ffe08a}
+.side a.nav.on{background:#2b1f10;color:#ffd75e;box-shadow:inset 0 0 0 1px #8a6a2c}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:4px;border:1px solid #7a5c26;background:#2a1d0e;color:#ead9b0;cursor:pointer}
+.btn:hover{border-color:#c9a24a;color:#ffe08a}
+.btn.on{background:#5a1a12;border-color:#d4a843;color:#ffe9a8}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 8px;border-radius:3px;border:1px solid;white-space:nowrap}
+.tag{font-size:10px;font-weight:700;padding:0 4px;border-radius:2px;border:1px solid #8c7a5a;color:#bfae8a;margin-left:4px;vertical-align:1px}
+.money{display:inline-flex;gap:6px;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+.coin::after{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:2px;vertical-align:0;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
+.coin.g::after{background:#e8b923}.coin.s::after{background:#c9ccd1}.coin.c::after{background:#b8693a}
+.money.neg{color:#ff7a6b}.money.pos{color:#6fe05a}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{font-family:'Cinzel',serif;font-weight:600;font-size:12px;color:#d9b65e;text-align:left;padding:10px 12px;border-bottom:1px solid #6b5124;white-space:nowrap;background:#140d07}
+.t td{padding:10px 12px;border-bottom:1px solid #2c2113;vertical-align:middle}
+.t tr:hover td{background:#1f160c}
+.t th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;gap:4px;align-items:center;min-height:28px}
+.t th button:hover{color:#ffe08a}
+.num{text-align:right}
+.icon{width:36px;height:36px;border-radius:4px;border:2px solid;display:grid;place-items:center;background:#0b0704;flex:none}
+.q1{color:#ffffff;border-color:#9d9d9d}.q2{color:#3ce12a;border-color:#1eb800}.q3{color:#4ea6ff;border-color:#2b7fd6}
+.muted{color:#a8977a}
+input.in{font:inherit;min-height:40px;padding:0 12px;border-radius:4px;border:1px solid #6b5124;background:#0b0704;color:#f2e6c9}
+input.in:focus{outline:2px solid #d4a843;outline-offset:1px}
+</style>
+</helmet>
+<div class="tf" style="min-height: 100vh; display: flex; flex-wrap: wrap; gap: 0; align-items: stretch">
+
+<nav class="side" aria-label="Main" style="flex: 1 1 248px; max-width: 100%; padding: 24px 16px; display: flex; flex-direction: column; gap: 22px; background: #120c07; border-right: 1px solid #3c2c14">
+  <div style="display: flex; align-items: center; gap: 12px; padding: 0 6px">
+    <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#2b1f10" stroke="#c9a24a" stroke-width="2"></circle><path d="M20 9v4M20 27v4M9 20h4M27 20h4M12.2 12.2l2.8 2.8M25 25l2.8 2.8M12.2 27.8l2.8-2.8M25 15l2.8-2.8" stroke="#e8b923" stroke-width="2.4" stroke-linecap="round"></path><circle cx="20" cy="20" r="5.5" fill="none" stroke="#e8b923" stroke-width="2.4"></circle></svg>
+    <div>
+      <div class="cz" style="font-size: 19px; font-weight: 700; color: #ffd75e; line-height: 1.1">Tinker Forever</div>
+      <div class="muted" style="font-size: 12px">EU · Alliance AH</div>
+    </div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <a class="nav on" href="Main.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 1 1.5h12A1 1 0 0 0 19 19l-5-10V3"></path></svg>Recipes</a>
+    <a class="nav" href="SkillLevels.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4v-5h4v-5h4V5h4"></path></svg>By skill level</a>
+    <a class="nav" href="Gathering.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15M5 19l7-7"></path></svg>Gathering</a>
+    <a class="nav" href="Materials.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"></path></svg>Materials</a>
+    <a class="nav" href="Flips.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"></path></svg>Vendor flips</a>
+    <a class="nav" href="Status.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg>Status</a>
+  </div>
+  <div style="margin-top: auto; padding: 0 6px; font-size: 12px" class="muted">Data: <a href="https://foreverdb.net">foreverdb.net</a> · Blizzard AH</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 22px">
+  <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div class="muted" style="font-size: 13px">Recipes · AH snapshot 12 min ago · AH cut 5%</div>
+      <h1 class="cz" style="margin: 0; font-size: 34px; font-weight: 700; color: #ffd75e">Alchemy</h1>
+    </div>
+  </header>
+
+  <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px" aria-label="Summary">
+    <div class="panel" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+      <div class="cz muted" style="font-size: 12px">Profitable up to skill {{skill}}</div>
+      <div class="cz" style="font-size: 30px; font-weight: 700; color: #6fe05a">{{profitableCount}}</div>
+      <div class="muted" style="font-size: 13px">of {{knownCount}} recipes learnable by then</div>
+    </div>
+    <div class="panel" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+      <div class="cz muted" style="font-size: 12px">Best AH profit now</div>
+      <div style="font-size: 22px"><span class="money pos"><sc-for list="{{best.profit.parts}}" as="p"><span class="coin {{p.k}}">{{p.v}}</span></sc-for></span></div>
+      <div class="muted" style="font-size: 13px">{{best.name}} · sells {{best.sold}}/day</div>
+    </div>
+    <div class="panel" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+      <div class="cz muted" style="font-size: 12px">Next worthwhile step</div>
+      <div style="font-size: 20px; color: #ffd75e; font-weight: 700">Healing Potion</div>
+      <div class="muted" style="font-size: 13px">Learn at 110 · trainer · 10s 0c</div>
+    </div>
+    <div class="panel" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+      <div class="cz muted" style="font-size: 12px">Gathering partner</div>
+      <div style="font-size: 20px; color: #e8dcc0; font-weight: 700">Herbalism · 9 herbs</div>
+      <div class="muted" style="font-size: 13px"><a href="Gathering.dc.html">Sell raw or craft?</a></div>
+    </div>
+  </section>
+
+  <section class="panel" style="padding: 0; display: flex; flex-direction: column" aria-label="Recipe list">
+    <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 16px 18px; border-bottom: 1px solid #3c2c14">
+      <label for="q" style="position: absolute; left: -9999px">Search recipes</label>
+      <input id="q" class="in" type="search" placeholder="Search recipe or material" style="flex: 1 1 220px; max-width: 320px">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <label for="sk" style="font-size: 14px" class="muted">Skill up to</label>
+        <input id="sk" class="in" type="number" min="1" max="300" value="{{skill}}" onChange="{{setSkill}}" style="width: 84px; font-variant-numeric: tabular-nums">
+      </div>
+      <div role="group" aria-label="How the recipe is learned" style="display: flex; gap: 6px; flex-wrap: wrap">
+        <sc-for list="{{sources}}" as="s" hint-placeholder-count="4"><button class="btn {{s.cls}}" onClick="{{s.pick}}">{{s.label}}</button></sc-for>
+      </div>
+      <button class="btn {{canCls}}" onClick="{{toggleCan}}" aria-pressed="{{onlyCan}}">Hide above skill</button>
+      <button class="btn {{sellsCls}}" onClick="{{toggleSells}}" aria-pressed="{{onlySells}}">Sells 5+/day</button>
+      <div class="muted" style="margin-left: auto; font-size: 13px">{{rowCount}} recipes</div>
+    </div>
+    <div style="overflow-x: auto">
+      <table class="t">
+        <thead><tr>
+          <th scope="col"><button onClick="{{sortName}}">Recipe {{arrowName}}</button></th>
+          <th scope="col"><button onClick="{{sortSkill}}">Skill {{arrowSkill}}</button></th>
+          <th scope="col">Materials</th>
+          <th scope="col" class="num">Cost</th>
+          <th scope="col" class="num">Vendor</th>
+          <th scope="col" class="num">AH after cut</th>
+          <th scope="col" class="num"><button onClick="{{sortProfit}}">Profit AH {{arrowProfit}}</button></th>
+          <th scope="col" class="num">Profit vendor</th>
+          <th scope="col" class="num"><button onClick="{{sortSold}}">Sold / day {{arrowSold}}</button></th>
+          <th scope="col">Recipe from</th>
+        </tr></thead>
+        <tbody>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+          <tr style="opacity: {{r.dim}}">
+            <td>
+              <div style="display: flex; gap: 10px; align-items: center; min-width: 210px">
+                <div class="icon {{r.q}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 1 1.5h12A1 1 0 0 0 19 19l-5-10V3"></path></svg></div>
+                <div style="display: flex; flex-direction: column">
+                  <span class="{{r.q}}" style="font-weight: 700; border: 0">{{r.name}}</span>
+                  <span class="muted" style="font-size: 12px">{{r.state}}</span>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div style="display: flex; flex-direction: column; gap: 4px; min-width: 120px">
+                <div style="display: flex; height: 6px; border-radius: 3px; overflow: hidden; border: 1px solid #000; position: relative">
+                  <div style="width: {{r.wO}}%; background: #ff8040"></div><div style="width: {{r.wY}}%; background: #f2e43a"></div><div style="width: {{r.wG}}%; background: #40bf40"></div><div style="flex: 1; background: #6d6d6d"></div>
+                </div>
+                <span style="font-size: 12px; font-variant-numeric: tabular-nums"><span style="color: #ff9a62">{{r.sk0}}</span> · <span style="color: #f2e43a">{{r.sk1}}</span> · <span style="color: #5fd35f">{{r.sk2}}</span> · <span style="color: #9a9a9a">{{r.sk3}}</span></span>
+              </div>
+            </td>
+            <td style="font-size: 13px; min-width: 190px">{{r.mats}}</td>
+            <td class="num"><span class="money"><sc-for list="{{r.cost.parts}}" as="p"><span class="coin {{p.k}}">{{p.v}}</span></sc-for></span></td>
+            <td class="num"><span class="money"><sc-for list="{{r.vendor.parts}}" as="p"><span class="coin {{p.k}}">{{p.v}}</span></sc-for></span></td>
+            <td class="num"><span class="money"><sc-for list="{{r.ah.parts}}" as="p"><span class="coin {{p.k}}">{{p.v}}</span></sc-for></span></td>
+            <td class="num"><span class="money {{r.pAh.cls}}">{{r.pAh.sign}}<sc-for list="{{r.pAh.parts}}" as="p"><span class="coin {{p.k}}">{{p.v}}</span></sc-for></span></td>
+            <td class="num"><span class="money {{r.pV.cls}}">{{r.pV.sign}}<sc-for list="{{r.pV.parts}}" as="p"><span class="coin {{p.k}}">{{p.v}}</span></sc-for></span></td>
+            <td class="num"><div style="display: flex; flex-direction: column; align-items: flex-end"><span style="font-weight: 700; color: {{r.soldColor}}; font-variant-numeric: tabular-nums">~{{r.sold}}</span><span class="muted" style="font-size: 12px">{{r.listed}} listed</span></div></td>
+            <td><div style="display: flex; flex-direction: column; gap: 3px; align-items: flex-start"><span class="chip" style="color: {{r.srcColor}}; border-color: {{r.srcColor}}">{{r.src}}</span><span class="muted" style="font-size: 12px">{{r.srcNote}}</span></div></td>
+          </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 18px; padding: 12px 18px; font-size: 12px; border-top: 1px solid #3c2c14" class="muted">
+      <span><span class="tag" style="margin: 0">C</span> Classic-derived value, not yet confirmed in Forever</span>
+      <span>Sold / day: estimated from listings that vanish early, not real sales</span>
+      <span>Materials priced at the cheaper of AH and vendor</span>
+      <span style="color: #e7a64a">Cheap AH sales: 1s minimum deposit may still apply</span>
+      <span style="margin-left: auto">Sample data · prices illustrative</span>
+    </div>
+  </section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cut":{"editor":"range","min":0,"max":15,"step":0.5,"unit":"%","default":5},"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { skill: 140, src: 'all', onlyCan: false, onlySells: false, sort: 'profit', dir: -1 }; }
+  m(c){
+    var neg = c < 0; c = Math.abs(Math.round(c));
+    var g = Math.floor(c/10000), s = Math.floor(c%10000/100), k = c%100, parts = [];
+    if (g) parts.push({v:g, k:'g'}); if (g || s) parts.push({v:s, k:'s'}); parts.push({v:k, k:'c'});
+    return { parts: parts, sign: neg ? '−' : '+', cls: neg ? 'neg' : 'pos' };
+  }
+  renderVals(){
+    var self = this, st = this.state, cut = (this.props.cut ?? 5)/100;
+    var data = [
+      ['Minor Healing Potion','q1',[1,55,75,95],'Peacebloom, Silverleaf, Empty Vial',1840,5,3200,48,120,'trainer','Free with Apprentice'],
+      ["Elixir of Lion's Strength",'q1',[1,45,65,85],'Earthroot, Silverleaf, Empty Vial',2150,20,5400,22,64,'trainer','Free with Apprentice'],
+      ['Elixir of Minor Defense','q1',[1,45,65,85],'2 Silverleaf, Empty Vial',1540,10,900,6,210,'trainer','1s 0c'],
+      ["Weak Troll's Blood Potion",'q1',[15,60,80,100],'Peacebloom, Earthroot, Empty Vial',2400,15,1200,3,88,'trainer','1s 50c'],
+      ['Minor Mana Potion','q1',[25,65,85,105],'Mageroyal, Silverleaf, Empty Vial',2900,20,6800,35,40,'trainer','1s 50c'],
+      ['Elixir of Minor Agility','q1',[50,80,100,120],'Swiftthistle, Silverleaf, Empty Vial',6100,30,14500,9,12,'vendor','Limited stock · 1 vendor'],
+      ['Lesser Healing Potion','q1',[55,85,105,125],'Minor Healing Potion, Briarthorn',5200,25,7800,41,75,'trainer','3s 0c'],
+      ['Swiftness Potion','q1',[60,90,110,130],'Swiftthistle, Briarthorn, Empty Vial',7400,40,21000,14,9,'vendor','Alliance only'],
+      ['Elixir of Wisdom','q1',[90,120,140,160],'Mageroyal, 2 Briarthorn, Empty Vial',9800,40,9200,2,30,'trainer','5s 0c'],
+      ['Swim Speed Potion','q1',[100,125,145,165],'Swiftthistle, Stranglekelp, Empty Vial',6500,35,4000,1,15,'drop','World drop'],
+      ['Healing Potion','q1',[110,135,155,175],'Bruiseweed, Briarthorn, Leaded Vial',12400,100,26500,27,34,'trainer','10s 0c'],
+      ['Lesser Mana Potion','q1',[120,145,165,185],'Mageroyal, Stranglekelp, Empty Vial',9400,60,19800,19,52,'trainer','12s 0c'],
+      ['Greater Healing Potion','q1',[155,175,195,215],'Liferoot, Kingsblood, Leaded Vial',31000,250,52000,15,22,'trainer','Expert · 4g 50s'],
+      ['Elixir of Agility','q2',[185,205,225,245],'Stranglekelp, Goldthorn, Leaded Vial',38000,0,61000,7,18,'quest','Quest · Stormwind']
+    ];
+    var srcMap = { trainer:['Trainer · easy','#6fd35f'], vendor:['Vendor · medium','#f2d43a'], drop:['Drop · hard','#ff9a62'], quest:['Quest · hard','#ff9a62'] };
+    var rows = data.map(function(d){
+      var sk = d[2], span = Math.max(1, sk[3]-sk[0]+15);
+      var ahNet = d[6]*(1-cut), pAh = ahNet - d[4], pV = d[5] - d[4];
+      var can = st.skill >= sk[0];
+      var state = !can ? 'Learnable at ' + sk[0] : st.skill >= sk[3] ? 'Grey · no skill-ups' : st.skill >= sk[2] ? 'Green · rare skill-ups' : st.skill >= sk[1] ? 'Yellow · usually skill-up' : 'Orange · always skill-up';
+      return {
+        name: d[0], q: d[1], sk: sk, sk0: sk[0], sk1: sk[1], sk2: sk[2], sk3: sk[3], mats: d[3], sold: d[7], listed: d[8], can: can,
+        wO: (sk[1]-sk[0])/span*100, wY: (sk[2]-sk[1])/span*100, wG: (sk[3]-sk[2])/span*100,
+        cost: self.m(d[4]), vendor: d[5] ? self.m(d[5]) : {parts:[{v:'?',k:''}]}, ah: self.m(ahNet),
+        pAh: self.m(pAh), pV: d[5] ? self.m(pV) : {parts:[{v:'missing',k:''}],sign:'',cls:'muted'}, profitRaw: pAh,
+        soldColor: d[7] >= 20 ? '#6fe05a' : d[7] >= 5 ? '#f2d43a' : '#ff8a6b',
+        src: srcMap[d[9]][0], srcColor: srcMap[d[9]][1], srcNote: d[10], srcKey: d[9],
+        state: state, dim: can ? 1 : 0.62
+      };
+    });
+    var known = rows.filter(function(r){ return r.can; });
+    var best = known.slice().sort(function(a,b){ return b.profitRaw - a.profitRaw; })[0] || rows[0];
+    var list = rows.filter(function(r){
+      if (st.src !== 'all' && !(st.src === r.srcKey || (st.src === 'hard' && (r.srcKey === 'drop' || r.srcKey === 'quest')))) return false;
+      if (st.onlyCan && !r.can) return false;
+      if (st.onlySells && r.sold < 5) return false;
+      return true;
+    });
+    var key = { name: function(r){ return r.name; }, skill: function(r){ return r.sk[0]; }, profit: function(r){ return r.profitRaw; }, sold: function(r){ return r.sold; } }[st.sort];
+    list.sort(function(a,b){ var x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * st.dir; });
+    function sorter(k, d){ return function(){ self.setState({ sort: k, dir: st.sort === k ? -st.dir : d }); }; }
+    function arrow(k){ return st.sort === k ? (st.dir > 0 ? '▲' : '▼') : ''; }
+    var sources = [['all','All'],['trainer','Trainer'],['vendor','Vendor'],['hard','Quest / drop']].map(function(s){
+      return { label: s[1], cls: st.src === s[0] ? 'on' : '', pick: function(){ self.setState({ src: s[0] }); } };
+    });
+    return {
+      rows: list, rowCount: list.length, sources: sources, skill: st.skill, best: { name: best.name, sold: best.sold, profit: best.pAh },
+      profitableCount: known.filter(function(r){ return r.profitRaw > 0; }).length, knownCount: known.length,
+      setSkill: function(e){ self.setState({ skill: parseInt(e.target.value || '0', 10) }); },
+      onlyCan: st.onlyCan, onlySells: st.onlySells, canCls: st.onlyCan ? 'on' : '', sellsCls: st.onlySells ? 'on' : '',
+      toggleCan: function(){ self.setState({ onlyCan: !st.onlyCan }); },
+      toggleSells: function(){ self.setState({ onlySells: !st.onlySells }); },
+      sortName: sorter('name', 1), sortSkill: sorter('skill', 1), sortProfit: sorter('profit', -1), sortSold: sorter('sold', -1),
+      arrowName: arrow('name'), arrowSkill: arrow('skill'), arrowProfit: arrow('profit'), arrowSold: arrow('sold')
+    };
+  }
+}
+</script>
+</body>
+</html>

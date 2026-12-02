@@ -4,6 +4,8 @@ Analysis tools for WoW: Forever: auction house, recipes, what is cheap to craft 
 
 <a href="https://foreverdb.net">Data by <img src="docs/foreverdb-logo.svg" alt="" width="16" height="16" align="absmiddle"> ForeverDB.net</a>
 
+Design: the site plan is in [`tinker-forever.md`](tinker-forever.md), the UI mockups in [`design/`](design/).
+
 ## AH watcher
 
 The first tool is a vendor-flip watcher (see `tinker-forever.md` for the site design). It runs on the home server as two containers:

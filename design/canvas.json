@@ -1,0 +1,78 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1240,
+      "title": "Recipes · Alchemy",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "SkillLevels.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1240,
+      "title": "By skill level",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Gathering.dc.html",
+      "x": 0,
+      "y": 1360,
+      "w": 1440,
+      "h": 1160,
+      "title": "Gathering · Herbalism",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Materials.dc.html",
+      "x": 1520,
+      "y": 1360,
+      "w": 1440,
+      "h": 1160,
+      "title": "Materials",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Flips.dc.html",
+      "x": 0,
+      "y": 2640,
+      "w": 1440,
+      "h": 1080,
+      "title": "Vendor flips",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Status.dc.html",
+      "x": 1520,
+      "y": 2640,
+      "w": 1440,
+      "h": 1080,
+      "title": "Status & settings",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "intro",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 2960,
+      "text": "Tinker Forever — profession profit planner",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}
