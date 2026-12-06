@@ -33,27 +33,39 @@ describe('ForeverDB sync', () => {
   it('loads recipes, ranks and herbs, once per game build', async () => {
     const { client, fake, sleeps } = api();
     const build = await currentBuild(client);
-    expect(await syncProfession(db.sql, client, 'alchemy', build)).toBe('build 1.15.8.12345 · 2 recipes · 2 ranks');
-    expect(await syncProfession(db.sql, client, 'herbalism', build)).toBe('build 1.15.8.12345 · 0 recipes · 1 ranks · 2 nodes');
+    expect(await syncProfession(db.sql, client, 'alchemy', build)).toBe('build 1.15.8.12345 · 3 recipes · 2 ranks');
+    expect(await syncProfession(db.sql, client, 'herbalism', build)).toBe('build 1.15.8.12345 · 0 recipes · 1 ranks · 3 nodes');
 
     const recipes = await db.sql`select id, name, item_id, skill_orange, skill_grey from recipes where profession = 'alchemy' order by id`;
     expect(recipes).toEqual([
-      { id: 2330, name: 'Minor Healing Potion', item_id: 118, skill_orange: 1, skill_grey: 71 },
+      { id: 2330, name: 'Minor Healing Potion', item_id: 118, skill_orange: 1, skill_grey: 95 },
       { id: 2333, name: 'Elixir of Minor Agility', item_id: 3390, skill_orange: 50, skill_grey: 120 },
+      { id: 3451, name: 'Mana Well', item_id: 999, skill_orange: null, skill_grey: 20 }, // learn skill unknown upstream
     ]);
     const reagents = await db.sql`select item_id from recipe_reagents where recipe_id = 2330 order by position`;
     expect(reagents.map((r) => r.item_id)).toEqual([2447, 765, 3371]);
-    const sources = await db.sql`select kind, faction, cost, limited_stock from recipe_sources where recipe_id = 2333`;
-    expect(sources).toEqual([{ kind: 'vendor', faction: 'alliance', cost: 1000, limited_stock: true }]);
+    // The vendor that sells for gold, without limited stock, wins over a cheaper limited one.
+    const sources = await db.sql`select kind, faction, cost, limited_stock, note from recipe_sources where recipe_id = 2333 order by id`;
+    expect(sources).toEqual([
+      { kind: 'vendor', faction: 'alliance', cost: 1000, limited_stock: false, note: 'Steady, Elwynn Forest · 3 vendors' },
+      { kind: 'drop', faction: null, cost: null, limited_stock: false, note: 'Drops from Defias Pillager' },
+    ]);
+    const trainers = await db.sql`select kind, faction, cost, cost_source from recipe_sources where recipe_id = 2330 order by id`;
+    expect(trainers).toEqual([
+      { kind: 'trainer', faction: 'alliance', cost: 0, cost_source: 'forever' },
+      { kind: 'trainer', faction: 'horde', cost: 0, cost_source: 'forever' },
+    ]);
     const ranks = await db.sql`select name, cost, cost_source from profession_ranks where profession = 'alchemy' order by rank`;
     expect(ranks).toEqual([
       { name: 'Apprentice', cost: 100, cost_source: 'forever' },
       { name: 'Journeyman', cost: 500, cost_source: 'classic' },
     ]);
     const [silverleaf] = await db.sql`
-      select n.item_id, z.zone_id, z.zone_name, z.count_source from gather_nodes n join gather_zone_counts z on z.node_id = n.id
-      where n.name = 'Silverleaf'`;
-    expect(silverleaf).toEqual({ item_id: 765, zone_id: 1426, zone_name: 'Dun Morogh', count_source: 'classic' });
+      select n.item_id, z.zone_id, z.zone_name, z.count, z.count_source from gather_nodes n join gather_zone_counts z on z.node_id = n.id
+      where n.name = 'Silverleaf' order by z.count desc`;
+    expect(silverleaf).toEqual({ item_id: 765, zone_id: 1429, zone_name: 'Elwynn Forest', count: 298, count_source: 'classic' });
+    const [best] = await db.sql`select zones, nodes from gather_best_zones where profession = 'herbalism'`;
+    expect(best).toEqual({ zones: ['Elwynn Forest'], nodes: ['Peacebloom', 'Silverleaf'] });
 
     // Same build again: no profession calls.
     const before = fake.calls.length;
@@ -74,7 +86,7 @@ describe('ForeverDB sync', () => {
     fake.brokenRecipe = true;
     const { client } = api(fake);
     expect(await syncProfession(db.sql, client, 'alchemy', 'b2')).toBe(
-      'build b2 · 2 recipes · 2 ranks · 1 skipped · incomplete, retrying next round',
+      'build b2 · 3 recipes · 2 ranks · 1 skipped · incomplete, retrying next round',
     );
     expect(await syncProfession(db.sql, client, 'alchemy', 'b2')).toMatch(/incomplete/);
     fake.brokenRecipe = false; // e.g. the mapping got fixed
@@ -88,7 +100,7 @@ describe('ForeverDB sync', () => {
     const { client } = api(fake);
     await expect(syncProfession(db.sql, client, 'herbalism', 'b3')).rejects.toThrow(/no herbalism nodes could be mapped/);
     expect(await db.sql`select 1 from sync_state where key = 'foreverdb:herbalism' and build = 'b3'`).toHaveLength(0);
-    expect(await db.sql`select 1 from gather_nodes where profession = 'herbalism'`).toHaveLength(2); // the old data stays
+    expect(await db.sql`select 1 from gather_nodes where profession = 'herbalism'`).toHaveLength(3); // the old data stays
   });
 
   it('fills vendor sell prices Blizzard lacks, for items in use only, and moves past unknown items', async () => {

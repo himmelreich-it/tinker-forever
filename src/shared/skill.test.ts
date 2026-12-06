@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SkillRange } from './api.ts';
-import { skillColour } from './skill.ts';
+import { aboveSkill, learnableAt, skillColour } from './skill.ts';
 
 const range: SkillRange = { orange: 50, yellow: 80, green: 100, grey: 120, source: 'forever' };
 
@@ -20,5 +20,13 @@ describe('skillColour', () => {
 
   it('stays orange when the later thresholds are unknown', () => {
     expect(skillColour({ orange: 1, yellow: null, green: null, grey: null, source: 'classic' }, 300)).toBe('orange');
+  });
+
+  it('knows the later colours even when the learn skill is unknown', () => {
+    const noLearn: SkillRange = { ...range, orange: null };
+    expect(skillColour(noLearn, 10)).toBe('unknown');
+    expect(skillColour(noLearn, 85)).toBe('yellow');
+    expect(learnableAt(noLearn, 300)).toBe(false);
+    expect(aboveSkill(noLearn, 1)).toBe(false);
   });
 });

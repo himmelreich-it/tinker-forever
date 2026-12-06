@@ -49,7 +49,7 @@ export async function materials(sql: Db, now: Date): Promise<{ settings: Setting
   const settings = await loadSettings(sql);
   const used = await sql<{ item_id: number; used_in: { recipeId: number; name: string; profession: string }[] }[]>`
     select g.item_id,
-      json_agg(json_build_object('recipeId', r.id, 'name', r.name, 'profession', r.profession) order by r.skill_orange, r.name) as used_in
+      json_agg(json_build_object('recipeId', r.id, 'name', r.name, 'profession', r.profession) order by r.skill_orange nulls last, r.name) as used_in
     from recipe_reagents g join recipes r on r.id = g.recipe_id join professions p on p.slug = r.profession
     where p.enabled group by g.item_id`;
   const gathered = await sql<{ item_id: number }[]>`
@@ -171,10 +171,7 @@ export async function flips(sql: Db, now: Date): Promise<{ settings: Settings; m
       sellPrice: r.sell_price,
       sellSource: r.sell_source,
       detail: r.detail,
-      needs:
-        r.profession && r.profession_name && r.skill !== null
-          ? { profession: r.profession, professionName: r.profession_name, skill: r.skill }
-          : null,
+      needs: r.profession && r.profession_name ? { profession: r.profession, professionName: r.profession_name, skill: r.skill } : null,
       firstSeen: r.first_seen.toISOString(),
       seenSnapshots: r.seen,
     })),

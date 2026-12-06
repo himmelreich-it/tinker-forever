@@ -104,8 +104,8 @@ Two containers from one image, so a slow or failing fetch never holds up the web
 ## Open questions
 
 - **ForeverDB terms:** whether a key is fine for a tailnet-only site. To ask ForeverDB.
-- **ForeverDB response format:** the docs describe the profession, recipe and gathering responses in prose only. The mapping in `src/worker/foreverdb/mapping.ts` is a best reading of that prose; check it against the first real responses (kept in the `upstream_raw` table).
-- **Herbs and items:** whether ForeverDB's gathering data links herbs to their item. Check in the first real response.
+- **Skinning and fishing:** ForeverDB's gathering data for these lists beasts and fishing pools, not nodes; the sync doesn't read it yet.
+- **Vendor buy prices:** reagents a vendor sells (vials, thread) are priced at the AH for now; ForeverDB's vendor lists aren't synced yet.
 - **Deposit:** whether the 1 copper minimum is live. Check in game.
 - **Which Alliance house:** the Normal ruleset has five Alliance houses (110, 111, 112, 119, 123) and the API doesn't say which is whose. The site uses 110 for now. To settle it: list an item at an odd price in game and find it in the API data.
 
@@ -116,5 +116,6 @@ Two containers from one image, so a slow or failing fetch never holds up the web
 - **Profession pairings:** a hand-maintained list.
 - **AH cut:** a setting, default 5%.
 - **Stack:** TypeScript on Node, Postgres, React; the Python prototype is retired.
+- **ForeverDB format:** checked against real responses of build 1.60.1. Herbs link to their item. Some recipes (26 of 196 for Alchemy) have no known learn skill; the site shows that as unknown. A full Alchemy and Herbalism load takes 6 requests.
 - **AH listing price:** settled on a real EU snapshot (December 2026). Every non-commodity auction is a single item with a buyout; stackable goods are commodities with a per-item `unit_price`. Each auction has a stable `id` and a `time_left` bucket, which the sold-per-day estimate relies on. One Alliance house is about 330,000 auctions (31 MB) per pull.
 - **Sold per day:** each hourly snapshot is compared with the previous one. An auction that vanished while it still had more than two hours left counts as sold; one that vanished near its end counts as expired.

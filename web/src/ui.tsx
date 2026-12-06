@@ -51,7 +51,8 @@ export function Icon({ name }: { name: 'flask' | 'steps' | 'leaf' | 'box' | 'swa
 /** The orange → yellow → green → grey band of a recipe, with its four thresholds. */
 export function SkillBar({ skill }: { skill: SkillRange }) {
   const { orange, yellow, green, grey } = skill;
-  const span = Math.max(1, (grey ?? orange + 40) - orange + 15);
+  const start = orange ?? yellow ?? 0;
+  const span = Math.max(1, (grey ?? start + 40) - start + 15);
   const w = (a: number | null, b: number | null) => (a === null || b === null ? 0 : ((b - a) / span) * 100);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 120 }}>
@@ -62,7 +63,7 @@ export function SkillBar({ skill }: { skill: SkillRange }) {
         <div style={{ flex: 1, background: 'var(--grey)' }} />
       </div>
       <span style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
-        <span className="sk-o">{orange}</span> · <span className="sk-y">{yellow ?? '?'}</span> ·{' '}
+        <span className="sk-o">{orange ?? '?'}</span> · <span className="sk-y">{yellow ?? '?'}</span> ·{' '}
         <span className="sk-g">{green ?? '?'}</span> · <span className="sk-x">{grey ?? '?'}</span>
         {skill.source === 'classic' ? <ClassicTag /> : null}
       </span>

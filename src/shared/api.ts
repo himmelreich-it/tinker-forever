@@ -24,7 +24,8 @@ export interface Profession {
 }
 
 export interface SkillRange {
-  orange: number;
+  /** The skill to learn it (orange from there); null when no source knows it. */
+  orange: number | null;
   yellow: number | null;
   green: number | null;
   grey: number | null;
@@ -189,7 +190,8 @@ export interface FlipRow {
   sellSource: 'blizzard' | 'foreverdb' | null;
   detail: string;
   /** Profession and skill needed for a craft flip; null when none is. */
-  needs: { profession: string; professionName: string; skill: number } | null;
+  /** The skill is null when the recipe's learn skill is unknown. */
+  needs: { profession: string; professionName: string; skill: number | null } | null;
   /** First time this flip showed up in the last 7 days, and in how many snapshots. */
   firstSeen: string;
   seenSnapshots: number;

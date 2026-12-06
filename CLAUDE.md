@@ -10,7 +10,7 @@ Node 26 runs the TypeScript directly (type stripping): imports end in `.ts`, and
 - A value that may come from Classic data or a fallback source carries its source (`*_source` columns, `source` fields), and the UI labels it with the `C` tag.
 - `src/domain` and `src/shared` are pure: no database, no network. `src/shared` is bundled into the browser too.
 - Upstream APIs (Blizzard, ForeverDB, Telegram) are reached through clients that take a `fetch` function; tests pass fakes from `test/`. Tests stay offline.
-- The ForeverDB field mapping is written from prose docs and stays unverified until a key is in use. Raw responses are kept in `upstream_raw`, so a mapping fix replays them without spending request budget.
+- The ForeverDB mapping (`src/worker/foreverdb/mapping.ts`) is checked against real responses of build 1.60.1; `test/fake-foreverdb.ts` mirrors those shapes with made-up values. Real responses never go into the repo: they carry marks that identify our key. They are kept in `upstream_raw`, so a mapping fix replays them without spending request budget.
 - Migrations are append-only once deployed: a change is a new numbered file in `migrations/`.
 - Committed files hold no host-specific values (hostnames, home paths, usernames). Those live in the gitignored `.env`.
 

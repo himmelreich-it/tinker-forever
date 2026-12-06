@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router';
 import type { RecipeRow, RecipesResponse } from '../../../src/shared/api.ts';
+import { aboveSkill } from '../../../src/shared/skill.ts';
 import { useApi } from '../api.ts';
 import { useProfessions } from '../Layout.tsx';
 import { useSkill } from '../skill.ts';
@@ -249,11 +250,11 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
 }
 
 function RecipeLine({ r, skill }: { r: RecipeRow; skill: number }) {
-  const learnable = skill >= r.skill.orange;
+  const dim = aboveSkill(r.skill, skill);
   const q = `q${r.quality ?? 1}`;
   const learn = r.learn ? LEARN_LABEL[r.learn.kind] : null;
   return (
-    <tr className={learnable ? undefined : 'dim'}>
+    <tr className={dim ? 'dim' : undefined}>
       <td>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', minWidth: 210 }}>
           <div className={`icon q ${q}`}>

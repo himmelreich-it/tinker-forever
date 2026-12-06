@@ -108,7 +108,7 @@ export function Flips() {
                   <td>
                     {f.needs ? (
                       <span className="chip" style={{ color: '#f2d43a', borderColor: '#f2d43a' }}>
-                        {f.needs.professionName} {f.needs.skill}
+                        {f.needs.professionName} {f.needs.skill ?? '(skill unknown)'}
                       </span>
                     ) : (
                       <span className="chip" style={{ color: '#6fd35f', borderColor: '#6fd35f' }}>

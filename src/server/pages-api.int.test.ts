@@ -29,7 +29,8 @@ describe('sample data through the API', () => {
   it('serves the recipe overview with a week of history', async () => {
     const body = await get<RecipesResponse>('/api/professions/alchemy/recipes');
     expect(body.data).toMatchObject({ mode: 'sample', snapshotAt: '2026-12-01T11:48:00.000Z', historyHours: 167 });
-    expect(body.rows).toHaveLength(14);
+    expect(body.rows).toHaveLength(15);
+    expect(body.rows.at(-1)).toMatchObject({ name: 'Mana Well', skill: { orange: null }, learn: null }); // unknown sorts last
     const healing = body.rows.find((r) => r.name === 'Minor Healing Potion');
     expect(healing).toMatchObject({ ahPrice: 3200, listed: 120, cost: 820 + 640 + 20 });
     expect(healing?.soldPerDay).toBeGreaterThan(40);

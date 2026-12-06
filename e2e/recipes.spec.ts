@@ -18,7 +18,7 @@ test('the start page is the recipe overview of the first crafting profession', a
 test('recipes are priced, sorted by AH profit, and say how they are learned', async ({ page }) => {
   await page.goto('/recipes/alchemy');
   const rows = page.locator('tbody tr');
-  await expect(rows).toHaveCount(14);
+  await expect(rows).toHaveCount(15);
   await expect(rows.first()).toContainText('Elixir of Agility');
   await expect(rows.first()).toContainText('Learnable at 185');
   await expect(rows.first()).toContainText('missing'); // no vendor price known
@@ -39,7 +39,7 @@ test('recipes are priced, sorted by AH profit, and say how they are learned', as
 test('filters, search, sorting and your skill narrow the list', async ({ page }) => {
   await page.goto('/recipes/alchemy');
   const rows = page.locator('tbody tr');
-  await expect(rows).toHaveCount(14);
+  await expect(rows).toHaveCount(15);
 
   await page.getByRole('button', { name: 'Vendor', exact: true }).click();
   await expect(rows).toHaveCount(2);
@@ -56,8 +56,11 @@ test('filters, search, sorting and your skill narrow the list', async ({ page })
   await page.getByRole('button', { name: 'Hide above skill' }).click();
   await page.getByLabel('Skill up to').fill('50');
   await expect(page.getByText('Profitable up to skill 50')).toBeVisible();
-  await expect(rows).toHaveCount(6);
-  await expect(page.getByText('6 recipes', { exact: true })).toBeVisible();
+  // Mana Well's learn skill is unknown: it stays in the list rather than being guessed away.
+  await expect(rows).toHaveCount(7);
+  await expect(page.getByText('7 recipes', { exact: true })).toBeVisible();
+  const manaWell = rows.filter({ has: page.locator('td:first-child').getByText('Mana Well', { exact: true }) });
+  await expect(manaWell.locator('td').nth(1)).toContainText('? · 50 · 70 · 90');
 
   // Your skill is remembered in this browser.
   await page.reload();

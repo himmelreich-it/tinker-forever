@@ -59,7 +59,7 @@ export interface RecipeRecord {
   name: string;
   itemId: number | null;
   makes?: { min: number; max: number };
-  skill: { orange: number; yellow: number | null; green: number | null; grey: number | null; source?: ValueSource };
+  skill: { orange: number | null; yellow: number | null; green: number | null; grey: number | null; source?: ValueSource };
   category?: string | null;
   seenInForever?: boolean;
   reagents: { itemId: number; quantity: number }[];

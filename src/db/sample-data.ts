@@ -51,7 +51,7 @@ type Potion = [
   string,
   number,
   number,
-  [number, number, number, number],
+  [number | null, number, number, number],
   [string | number, number][],
   number,
   number | null,
@@ -302,6 +302,23 @@ const POTIONS: Potion[] = [
     18,
     [{ kind: 'quest', note: 'Quest · Stormwind' }],
   ],
+  // Learn skill unknown upstream, as for some real Forever recipes.
+  [
+    3451,
+    'Mana Well',
+    9017,
+    1,
+    [null, 50, 70, 90],
+    [
+      ['Mageroyal', 2],
+      [EMPTY_VIAL, 1],
+    ],
+    4200,
+    25,
+    3,
+    11,
+    [],
+  ],
 ];
 
 const ZONES: Record<string, number> = {
@@ -509,7 +526,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
       id,
       name,
       itemId,
-      skill: { orange, yellow, green, grey, source: orange >= 155 ? 'classic' : 'forever' },
+      skill: { orange, yellow, green, grey, source: orange !== null && orange >= 155 ? 'classic' : 'forever' },
       reagents: reagents.map(([ref, quantity]) => ({ itemId: reagentId(ref), quantity })),
       sources,
     })),

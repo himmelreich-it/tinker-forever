@@ -58,7 +58,7 @@ export async function loadRecipeInputs(sql: Db, profession: string): Promise<Rec
       item_id: number | null;
       makes_min: number;
       makes_max: number;
-      skill_orange: number;
+      skill_orange: number | null;
       skill_yellow: number | null;
       skill_green: number | null;
       skill_grey: number | null;
@@ -77,7 +77,7 @@ export async function loadRecipeInputs(sql: Db, profession: string): Promise<Rec
                 from recipe_sources s where s.recipe_id = r.id), '[]') as sources
     from recipes r
     where r.profession = ${profession}
-    order by r.skill_orange, r.name`;
+    order by r.skill_orange nulls last, r.name`;
   return rows.map((r) => ({
     id: r.id,
     name: r.name,

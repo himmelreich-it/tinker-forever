@@ -1,7 +1,7 @@
 /**
- * A fake ForeverDB behind a `fetch` function. The response shapes are our
- * reading of the prose docs (see src/worker/foreverdb/mapping.ts), not
- * captured responses: they test the plumbing, not ForeverDB's real format.
+ * A fake ForeverDB behind a `fetch` function. The response shapes follow real
+ * responses of game build 1.60.1 (December 2026), trimmed to the fields we read
+ * plus a few we ignore; the values are made up.
  */
 
 export interface FakeForeverDb {
@@ -10,7 +10,7 @@ export interface FakeForeverDb {
   build: string;
   /** Respond 429 to this many calls first. */
   rateLimited: number;
-  /** Include a recipe the mapping can't read (no skill). */
+  /** Include a recipe the mapping can't read (no reagent list). */
   brokenRecipe: boolean;
   /** Herbalism nodes in a shape the mapping doesn't know. */
   unknownGatheringShape: boolean;
@@ -18,17 +18,43 @@ export interface FakeForeverDb {
   missingItems: Set<number>;
 }
 
-const recipe = (id: number, name: string, makes: number, orange: number, reagents: [number, string, number][], sources: unknown[]) => ({
-  id,
+const trainer = (name: string, faction: string) => ({
+  npcId: 1,
   name,
-  skill: { orange, yellow: orange + 30, green: orange + 50, gray: orange + 70, orangeSource: orange > 150 ? 'classic' : 'forever' },
-  makes: { id: makes, name, count: 1 },
-  reagents: reagents.map(([rid, rname, count]) => ({ id: rid, name: rname, count })),
-  learnedFrom: { sources },
-  quests: [],
-  drops: [],
+  title: 'Alchemist',
+  faction,
+  zone: 'Somewhere',
   seenInForever: true,
-  category: { name: 'Potion' },
+});
+
+const learnedFrom = (sources: Record<string, unknown>) => ({
+  automatic: false,
+  trainer: null,
+  recipeItems: [],
+  sources: { learnAtSkill: 1, recipeItem: null, note: 'Prices are in copper…', ...sources },
+  known: true,
+});
+
+const recipe = (
+  spellId: number,
+  name: string,
+  makes: number,
+  skill: { orange: number | null; yellow: number; green: number; grey: number; orangeSource: string | null },
+  reagents: [number, string | null, number][],
+  sources: Record<string, unknown>,
+) => ({
+  spellId,
+  name,
+  icon: 'https://foreverdb.net/icons/1.webp',
+  category: { id: 1, name: 'Potions', order: 1, parent: { id: 2, name: 'Alchemy' } },
+  skill,
+  requiredLevel: null,
+  makes: { itemId: makes, name, count: 1, quality: 'Common', url: 'https://foreverdb.net/item/1' },
+  reagents: reagents.map(([itemId, rname, count]) => ({ itemId, name: rname, count })),
+  tools: [],
+  learnedFrom: learnedFrom(sources),
+  newInForever: false,
+  speculation: false,
 });
 
 const ALCHEMY_RECIPES = [
@@ -36,31 +62,99 @@ const ALCHEMY_RECIPES = [
     2330,
     'Minor Healing Potion',
     118,
-    1,
+    { orange: 1, yellow: 55, green: 75, grey: 95, orangeSource: 'client' },
     [
       [2447, 'Peacebloom', 1],
       [765, 'Silverleaf', 1],
       [3371, 'Empty Vial', 1],
     ],
-    [
-      { type: 'trainer', faction: 'Alliance', price: 0, priceSource: 'forever' },
-      { type: 'trainer', faction: 'Horde', price: 0, priceSource: 'forever' },
-    ],
+    {
+      ways: ['trainer'],
+      trainers: { alliance: [trainer('A', 'Alliance')], horde: [trainer('H', 'Horde')] },
+      trainerCost: 0,
+      trainerCostSource: "seen in Forever by players' ForeverDB addon",
+    },
   ),
   recipe(
     2333,
     'Elixir of Minor Agility',
     3390,
-    50,
+    { orange: 50, yellow: 80, green: 100, grey: 120, orangeSource: 'classic' },
     [
       [2452, 'Swiftthistle', 1],
-      [765, 'Silverleaf', 1],
+      [765, null, 1],
       [3371, 'Empty Vial', 1],
     ],
-    [{ type: 'vendor', faction: 'Alliance', price: 1000, limitedStock: true, name: 'Some Vendor' }],
+    {
+      ways: ['vendor', 'drop'],
+      vendors: {
+        alliance: [
+          {
+            name: 'Cheap But Rare',
+            zone: 'Westfall',
+            seenInForever: true,
+            price: 500,
+            stack: 1,
+            pricePerItem: 500,
+            costs: [],
+            limitedStock: true,
+          },
+          {
+            name: 'Steady',
+            zone: 'Elwynn Forest',
+            seenInForever: true,
+            price: 1000,
+            stack: 1,
+            pricePerItem: 1000,
+            costs: [],
+            limitedStock: false,
+          },
+          {
+            name: 'Favor Merchant',
+            zone: 'Stormwind',
+            seenInForever: true,
+            price: 0,
+            stack: 1,
+            pricePerItem: 0,
+            costs: [{ type: 'currency', id: 3402, name: "Merchant's Favor", amount: 45 }],
+            limitedStock: false,
+          },
+        ],
+        horde: [],
+      },
+      drops: [{ kind: 'drop', from: 'Defias Pillager', chancePercent: null, npcId: 7 }],
+      dropsInAll: 1,
+    },
   ),
+  recipe(3451, 'Mana Well', 999, { orange: null, yellow: 20, green: 20, grey: 20, orangeSource: null }, [[2447, 'Peacebloom', 2]], {
+    ways: [],
+  }),
 ];
-const BROKEN_RECIPE = { id: 9999, name: 'Broken recipe without skill' };
+const BROKEN_RECIPE = { spellId: 9999, name: 'Broken recipe without reagents', skill: { orange: 1 } };
+
+const rank = (name: string, maxSkill: number, trainerCost: number) => ({
+  rank: name,
+  maxSkill,
+  spellId: 1,
+  learnedFrom: {
+    sources: {
+      ways: ['trainer'],
+      trainers: { alliance: [], horde: [] },
+      trainerCost,
+      trainerCostSource: maxSkill > 75 ? 'Classic data (CMaNGOS), not confirmed in Forever' : "seen in Forever by players' ForeverDB addon",
+    },
+  },
+});
+
+const herb = (name: string, skill: number, itemId: number) => ({
+  name,
+  skill,
+  item: { itemId, name },
+  alsoGives: [],
+  spawnPoints: 500,
+  spotsSeenInForever: 10,
+  topZones: [],
+});
 
 export function fakeForeverDb(): FakeForeverDb {
   const fake: FakeForeverDb = {
@@ -82,7 +176,7 @@ export function fakeForeverDb(): FakeForeverDb {
         fake.rateLimited--;
         return json({ error: 'rate_limited' }, 429, { 'retry-after': '2' });
       }
-      const meta = { build: fake.build };
+      const meta = { build: fake.build, attributionRequired: false };
       if (path === '/meta') return json({ data: { build: fake.build, levelCap: 60 }, meta });
       if (path === '/professions/alchemy') {
         const offset = Number(url.searchParams.get('offset') ?? 0);
@@ -91,46 +185,52 @@ export function fakeForeverDb(): FakeForeverDb {
           data: {
             slug: 'alchemy',
             name: 'Alchemy',
-            ranks: [
-              {
-                name: 'Apprentice',
-                minSkill: 1,
-                maxSkill: 75,
-                requiredLevel: 5,
-                learnedFrom: { sources: [{ type: 'trainer', price: 100 }] },
-              },
-              {
-                name: 'Journeyman',
-                minSkill: 50,
-                maxSkill: 150,
-                requiredLevel: 10,
-                learnedFrom: { sources: [{ type: 'trainer', price: 500, priceSource: 'classic' }] },
-              },
-            ],
+            kind: 'primary',
+            ranks: [rank('Apprentice', 75, 100), rank('Journeyman', 150, 500)],
+            trainers: [],
             recipes: offset === 0 ? recipes : [],
           },
-          meta: { ...meta, total: recipes.length },
+          meta: { ...meta, total: recipes.length, limit: 100, offset },
         });
+      }
+      if (path === '/professions/herbalism') {
+        return json({ data: { slug: 'herbalism', ranks: [rank('Apprentice', 75, 10)], recipes: [] }, meta: { ...meta, total: 0 } });
       }
       if (path === '/gathering/herbalism') {
         if (fake.unknownGatheringShape) return json({ data: { plants: [{ title: 'Peacebloom' }] }, meta });
         return json({
           data: {
-            herbs: [
-              { name: 'Peacebloom', skill: 1, itemId: 2447, zones: [{ id: 1429, name: 'Elwynn Forest', count: 312 }] },
-              { name: 'Silverleaf', skill: 1, item: { id: 765 }, zones: [{ uiMapId: 1426, zone: 'Dun Morogh', count: 251 }] },
+            profession: 'herbalism',
+            note: 'The skill each node needs comes from the Forever client…',
+            nodes: [herb('Peacebloom', 1, 2447), herb('Silverleaf', 1, 765), herb('Briarthorn', 70, 2450)],
+            zones: [
+              {
+                mapId: 1429,
+                name: 'Elwynn Forest',
+                spawnPoints: 600,
+                nodes: [
+                  { name: 'Peacebloom', skill: 1, spawnPoints: 312 },
+                  { name: 'Silverleaf', skill: 1, spawnPoints: 298 },
+                ],
+              },
+              {
+                mapId: 1426,
+                name: 'Dun Morogh',
+                spawnPoints: 251,
+                nodes: [{ name: 'Silverleaf', skill: 1, spawnPoints: 251 }],
+              },
             ],
-            bestZones: [{ minSkill: 1, maxSkill: 70, zones: ['Elwynn Forest'], herbs: ['Peacebloom', 'Silverleaf'] }],
+            bestZones: [{ fromSkill: 1, toSkill: 70, zones: [{ mapId: 1429, name: 'Elwynn Forest' }] }],
           },
           meta,
         });
       }
-      if (path === '/professions/herbalism') {
-        return json({ data: { ranks: [{ name: 'Apprentice', minSkill: 1, maxSkill: 75 }], recipes: [] }, meta: { ...meta, total: 0 } });
-      }
       const item = /^\/items\/(\d+)$/.exec(path);
       if (item && fake.missingItems.has(Number(item[1]))) return json({ error: 'not_found' }, 404);
-      if (item) return json({ data: { id: Number(item[1]), name: `Item ${item[1]}`, sellPrice: Number(item[1]) % 97 }, meta });
+      if (item) {
+        const id = Number(item[1]);
+        return json({ data: { id, name: `Item ${id}`, quality: 'Common', qualityId: 1, sellPrice: id % 97 }, meta });
+      }
       return json({ error: 'not_found' }, 404);
     }) as typeof fetch,
   };

@@ -13,6 +13,7 @@ const COLOUR = {
   green: 'var(--green)',
   grey: '#8c8c8c',
   unlearnable: '#8c8c8c',
+  unknown: '#8c8c8c',
 } as const;
 
 /** Pin colour: clearly profitable, about break-even (fine for skill-ups), or losing gold. */
@@ -220,18 +221,19 @@ function PinChart({ rows, skill }: { rows: RecipeRow[]; skill: number }) {
   const [ref, width] = useWidth();
   const x = (s: number) => (Math.max(1, Math.min(MAX_SKILL, s)) / MAX_SKILL) * width;
   const rowEnd: number[] = [];
-  const pins = [...rows]
-    .sort((a, b) => a.skill.orange - b.skill.orange)
-    .map((r) => {
+  const pins = rows
+    .flatMap((r) => (r.skill.orange === null ? [] : [{ r, learn: r.skill.orange }]))
+    .sort((a, b) => a.learn - b.learn)
+    .map(({ r, learn }) => {
       const label = r.name.replace(/ Potion$/, '');
       const labelW = label.length * 6.6 + 8;
-      const at = x(r.skill.orange);
+      const at = x(learn);
       const left = Math.max(0, Math.min(width - labelW, at - labelW / 2));
       // First row with room; a new row when none has (narrow screens get a taller chart).
       let row = rowEnd.findIndex((end) => left > end + 8);
       if (row < 0) row = rowEnd.push(Number.NEGATIVE_INFINITY) - 1;
       rowEnd[row] = left + labelW;
-      return { r, label, at, left, row };
+      return { r, learn, label, at, left, row };
     });
   const track = Math.max(MIN_PIN_ROWS, rowEnd.length) * ROW_H + 10;
   return (
@@ -244,8 +246,8 @@ function PinChart({ rows, skill }: { rows: RecipeRow[]; skill: number }) {
       <div style={{ position: 'absolute', left: 0, right: 0, top: track, height: 4, background: 'var(--line-strong)', borderRadius: 2 }} />
       <div style={{ position: 'absolute', left: 0, width: x(skill), top: track, height: 4, background: '#d4a843', borderRadius: 2 }} />
       {width > 0
-        ? pins.map(({ r, label, at, left, row }) => (
-            <div key={r.id} title={`${r.name} · learn at ${r.skill.orange}`} style={{ opacity: r.skill.orange > skill ? 0.75 : 1 }}>
+        ? pins.map(({ r, learn, label, at, left, row }) => (
+            <div key={r.id} title={`${r.name} · learn at ${learn}`} style={{ opacity: learn > skill ? 0.75 : 1 }}>
               <span style={{ position: 'absolute', left, top: row * ROW_H, fontSize: 11, whiteSpace: 'nowrap', color: 'var(--text)' }}>
                 {label}
               </span>

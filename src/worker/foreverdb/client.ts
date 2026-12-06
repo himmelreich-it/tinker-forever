@@ -42,11 +42,12 @@ export class ForeverDbApi {
   calls = 0;
 
   constructor(options: ForeverDbOptions) {
+    // `??`, not a spread: callers pass `fetch: undefined` to mean "the default".
     this.options = {
-      fetch: globalThis.fetch,
-      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-      now: () => Date.now(),
       ...options,
+      fetch: options.fetch ?? ((input, init) => globalThis.fetch(input, init)),
+      sleep: options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
+      now: options.now ?? (() => Date.now()),
     };
   }
 

@@ -1,5 +1,5 @@
 import type { RecipeRow } from '../../../src/shared/api.ts';
-import { skillColour } from '../../../src/shared/skill.ts';
+import { aboveSkill, learnableAt, skillColour } from '../../../src/shared/skill.ts';
 
 export type SourceFilter = 'all' | 'trainer' | 'vendor' | 'hard';
 export type SortKey = 'name' | 'skill' | 'profit' | 'sold';
@@ -23,7 +23,7 @@ export function filterRecipes(rows: RecipeRow[], f: RecipeFilters): RecipeRow[] 
     if (f.source === 'trainer' && kind !== 'trainer') return false;
     if (f.source === 'vendor' && kind !== 'vendor') return false;
     if (f.source === 'hard' && kind !== 'quest' && kind !== 'drop') return false;
-    if (f.onlyLearnable && f.skill < r.skill.orange) return false;
+    if (f.onlyLearnable && aboveSkill(r.skill, f.skill)) return false;
     if (f.onlySelling && (r.soldPerDay ?? 0) < SELLS_PER_DAY) return false;
     return true;
   });
@@ -54,19 +54,20 @@ export interface RecipeSummary {
  * `skill` that makes a profit and sells at least SELLS_PER_DAY.
  */
 export function summarize(rows: RecipeRow[], skill: number): RecipeSummary {
-  const learnable = rows.filter((r) => skill >= r.skill.orange);
+  const learnable = rows.filter((r) => learnableAt(r.skill, skill));
   const profitable = learnable.filter((r) => (r.profitAh ?? 0) > 0);
   const best = [...profitable].sort((a, b) => (b.profitAh ?? 0) - (a.profitAh ?? 0))[0] ?? null;
   const next =
     rows
-      .filter((r) => r.skill.orange > skill && (r.profitAh ?? 0) > 0 && (r.soldPerDay ?? 0) >= SELLS_PER_DAY)
-      .sort((a, b) => a.skill.orange - b.skill.orange || (b.profitAh ?? 0) - (a.profitAh ?? 0))[0] ?? null;
+      .filter((r) => aboveSkill(r.skill, skill) && (r.profitAh ?? 0) > 0 && (r.soldPerDay ?? 0) >= SELLS_PER_DAY)
+      .sort((a, b) => (a.skill.orange ?? 0) - (b.skill.orange ?? 0) || (b.profitAh ?? 0) - (a.profitAh ?? 0))[0] ?? null;
   return { learnable: learnable.length, profitable: profitable.length, best, next };
 }
 
 export function stateText(r: RecipeRow, skill: number): string {
   const c = skillColour(r.skill, skill);
   if (c === 'unlearnable') return `Learnable at ${r.skill.orange}`;
+  if (c === 'unknown') return 'Learn skill unknown';
   return {
     orange: 'Orange · always skill-up',
     yellow: 'Yellow · usually skill-up',
@@ -88,7 +89,7 @@ export const SOON_POINTS = 40;
 /** Learnable, profitable recipes that still give skill-ups, best profit first. */
 export function makeNow(rows: RecipeRow[], skill: number, limit = 5): RecipeRow[] {
   return rows
-    .filter((r) => skill >= r.skill.orange && (r.profitAh ?? 0) > 0 && skillColour(r.skill, skill) !== 'grey')
+    .filter((r) => learnableAt(r.skill, skill) && (r.profitAh ?? 0) > 0 && skillColour(r.skill, skill) !== 'grey')
     .sort((a, b) => (b.profitAh ?? 0) - (a.profitAh ?? 0))
     .slice(0, limit);
 }
@@ -96,8 +97,8 @@ export function makeNow(rows: RecipeRow[], skill: number, limit = 5): RecipeRow[
 /** Recipes that become learnable within the next SOON_POINTS points. */
 export function opensSoon(rows: RecipeRow[], skill: number): RecipeRow[] {
   return rows
-    .filter((r) => r.skill.orange > skill && r.skill.orange <= skill + SOON_POINTS)
-    .sort((a, b) => a.skill.orange - b.skill.orange);
+    .filter((r) => r.skill.orange !== null && r.skill.orange > skill && r.skill.orange <= skill + SOON_POINTS)
+    .sort((a, b) => (a.skill.orange ?? 0) - (b.skill.orange ?? 0));
 }
 
 /**
@@ -108,5 +109,5 @@ export function nextStep(rows: RecipeRow[], skill: number): RecipeRow | null {
   const soon = opensSoon(rows, skill).filter((r) => (r.profitAh ?? 0) > 0 && (r.soldPerDay ?? 0) >= SELLS_PER_DAY);
   const best = soon.sort((a, b) => (b.profitAh ?? 0) * (b.soldPerDay ?? 0) - (a.profitAh ?? 0) * (a.soldPerDay ?? 0))[0];
   if (best) return best;
-  return [...rows].filter((r) => r.skill.orange > skill).sort((a, b) => a.skill.orange - b.skill.orange)[0] ?? null;
+  return [...rows].filter((r) => aboveSkill(r.skill, skill)).sort((a, b) => (a.skill.orange ?? 0) - (b.skill.orange ?? 0))[0] ?? null;
 }
