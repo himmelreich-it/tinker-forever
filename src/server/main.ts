@@ -13,6 +13,7 @@ const app = await buildApp({
   now: fixed ? () => fixed : undefined,
   staticDir: process.env.TF_STATIC_DIR ?? join(import.meta.dirname, '..', '..', 'dist', 'web'),
   logger: process.env.NODE_ENV === 'production' ? { level: 'warn' } : false,
+  foreverdbKey: Boolean(process.env.FOREVERDB_API_KEY),
 });
 
 const port = Number(process.env.PORT ?? 8095);
