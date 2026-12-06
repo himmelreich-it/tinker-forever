@@ -1,21 +1,22 @@
 /**
- * Fill the database with sample data (Alchemy, Herbalism, a week of AH history).
+ * Sample data for local development (Alchemy, Herbalism, a week of AH history).
  *
- *   pnpm db:seed          sample data, data_mode = 'sample'; the worker leaves it alone
- *   pnpm db:seed --live   keep the data, switch to live mode so the worker fetches again
+ *   pnpm db:seed          replace all data with sample data (local databases only)
+ *   pnpm db:seed --live   drop the sample data again and switch to live mode;
+ *                         then set the houses (pnpm admin set-houses) and run the worker
  */
-import { setSetting } from '../db/catalog.ts';
-import { connect, databaseUrl } from '../db/client.ts';
+import { assertLocal, connect, databaseUrl } from '../db/client.ts';
 import { migrate } from '../db/migrate.ts';
-import { seedSampleData } from '../db/sample-data.ts';
+import { leaveSampleMode, seedSampleData } from '../db/sample-data.ts';
 
-const sql = connect(databaseUrl(), { max: 2 });
+const url = databaseUrl();
+const sql = connect(url, { max: 2 });
 try {
   await migrate(sql);
   if (process.argv.includes('--live')) {
-    await setSetting(sql, 'data_mode', 'live');
-    console.log('data_mode = live');
+    console.log((await leaveSampleMode(sql)) ? 'sample data removed; data_mode = live, no houses set' : 'already live: nothing changed');
   } else {
+    assertLocal(url, 'db:seed replaces all data');
     await seedSampleData(sql, new Date());
     console.log('sample data loaded (data_mode = sample)');
   }

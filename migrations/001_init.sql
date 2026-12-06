@@ -139,11 +139,12 @@ create table gather_nodes (
 
 create table gather_zone_counts (
   node_id int not null references gather_nodes (id) on delete cascade,
-  zone_id int not null,
+  -- UiMap id; null when the source doesn't give one
+  zone_id int,
   zone_name text not null,
   count int not null,
   count_source text not null default 'classic' check (count_source in ('forever', 'classic')),
-  primary key (node_id, zone_id)
+  primary key (node_id, zone_name)
 );
 
 create table gather_best_zones (

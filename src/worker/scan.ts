@@ -24,15 +24,18 @@ export interface ScanResult {
   itemsLeft: number;
 }
 
-/** Craftable recipes of the enabled professions, for craft flips. */
+/**
+ * Every known recipe, for craft flips: a flip shows the profession and skill it
+ * needs, so it is useful even for a profession that isn't enabled.
+ */
 async function loadFlipRecipes(sql: Db): Promise<FlipRecipe[]> {
   const rows = await sql<
     { id: number; name: string; item_id: number; makes_min: number; makes_max: number; reagents: [number, number][] }[]
   >`
     select r.id, r.name, r.item_id, r.makes_min, r.makes_max,
       (select json_agg(json_build_array(g.item_id, g.quantity)) from recipe_reagents g where g.recipe_id = r.id) as reagents
-    from recipes r join professions p on p.slug = r.profession
-    where p.enabled and r.item_id is not null
+    from recipes r
+    where r.item_id is not null
       and exists (select 1 from recipe_reagents g where g.recipe_id = r.id)`;
   return rows.map((r) => ({
     id: r.id,

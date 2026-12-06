@@ -113,3 +113,33 @@ describe('PUT /api/settings', () => {
     },
   );
 });
+
+describe('stale data', () => {
+  it('still serves flips when the newest snapshot is more than a week old', async () => {
+    const later = await buildApp({ sql: db.sql, now: () => new Date(NOW.getTime() + 10 * 86_400_000) });
+    try {
+      const res = await later.inject('/api/flips');
+      expect(res.statusCode).toBe(200);
+      expect(res.json<FlipsResponse>().flips[0]?.seenSnapshots).toBe(1);
+    } finally {
+      await later.close();
+    }
+  });
+});
+
+describe('leaving sample mode', () => {
+  it('drops the sample data and the sample house, keeps the built-in First Aid recipes, and leaves live data alone', async () => {
+    const { leaveSampleMode } = await import('../db/sample-data.ts');
+    expect(await leaveSampleMode(db.sql)).toBe(true);
+    const [counts] = await db.sql`
+      select (select count(*) from ah_snapshots) as snapshots,
+             (select count(*) from recipes where profession = 'alchemy') as alchemy,
+             (select count(*) from recipes where profession = 'first-aid') as first_aid,
+             (select count(*) from recipe_sources s join recipes r on r.id = s.recipe_id where r.profession = 'first-aid') as first_aid_sources`;
+    expect(counts).toEqual({ snapshots: 0, alchemy: 0, first_aid: 10, first_aid_sources: 10 });
+    const status = (await app.inject('/api/status')).json<StatusResponse>();
+    expect(status.data.mode).toBe('live');
+    expect(status.houses).toEqual([]);
+    expect(await leaveSampleMode(db.sql)).toBe(false);
+  });
+});

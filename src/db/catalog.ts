@@ -117,7 +117,7 @@ export interface GatherNodeRecord {
   name: string;
   itemId: number | null;
   skill: number;
-  zones: { zoneId: number; zoneName: string; count: number; source: ValueSource }[];
+  zones: { zoneId: number | null; zoneName: string; count: number; source: ValueSource }[];
 }
 
 export interface BestZonesRecord {

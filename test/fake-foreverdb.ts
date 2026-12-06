@@ -10,6 +10,12 @@ export interface FakeForeverDb {
   build: string;
   /** Respond 429 to this many calls first. */
   rateLimited: number;
+  /** Include a recipe the mapping can't read (no skill). */
+  brokenRecipe: boolean;
+  /** Herbalism nodes in a shape the mapping doesn't know. */
+  unknownGatheringShape: boolean;
+  /** Item ids ForeverDB answers 404 for. */
+  missingItems: Set<number>;
 }
 
 const recipe = (id: number, name: string, makes: number, orange: number, reagents: [number, string, number][], sources: unknown[]) => ({
@@ -25,7 +31,7 @@ const recipe = (id: number, name: string, makes: number, orange: number, reagent
   category: { name: 'Potion' },
 });
 
-export const ALCHEMY_RECIPES = [
+const ALCHEMY_RECIPES = [
   recipe(
     2330,
     'Minor Healing Potion',
@@ -53,14 +59,17 @@ export const ALCHEMY_RECIPES = [
     ],
     [{ type: 'vendor', faction: 'Alliance', price: 1000, limitedStock: true, name: 'Some Vendor' }],
   ),
-  { id: 9999, name: 'Broken recipe without skill' },
 ];
+const BROKEN_RECIPE = { id: 9999, name: 'Broken recipe without skill' };
 
 export function fakeForeverDb(): FakeForeverDb {
   const fake: FakeForeverDb = {
     calls: [],
     build: '1.15.8.12345',
     rateLimited: 0,
+    brokenRecipe: false,
+    unknownGatheringShape: false,
+    missingItems: new Set(),
     fetch: (async (input: string | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       const path = url.pathname.replace('/api/v1', '');
@@ -77,6 +86,7 @@ export function fakeForeverDb(): FakeForeverDb {
       if (path === '/meta') return json({ data: { build: fake.build, levelCap: 60 }, meta });
       if (path === '/professions/alchemy') {
         const offset = Number(url.searchParams.get('offset') ?? 0);
+        const recipes = fake.brokenRecipe ? [...ALCHEMY_RECIPES, BROKEN_RECIPE] : ALCHEMY_RECIPES;
         return json({
           data: {
             slug: 'alchemy',
@@ -97,12 +107,13 @@ export function fakeForeverDb(): FakeForeverDb {
                 learnedFrom: { sources: [{ type: 'trainer', price: 500, priceSource: 'classic' }] },
               },
             ],
-            recipes: offset === 0 ? ALCHEMY_RECIPES : [],
+            recipes: offset === 0 ? recipes : [],
           },
-          meta: { ...meta, total: ALCHEMY_RECIPES.length },
+          meta: { ...meta, total: recipes.length },
         });
       }
       if (path === '/gathering/herbalism') {
+        if (fake.unknownGatheringShape) return json({ data: { plants: [{ title: 'Peacebloom' }] }, meta });
         return json({
           data: {
             herbs: [
@@ -114,8 +125,11 @@ export function fakeForeverDb(): FakeForeverDb {
           meta,
         });
       }
-      if (path === '/professions/herbalism') return json({ data: { ranks: [], recipes: [] }, meta: { ...meta, total: 0 } });
+      if (path === '/professions/herbalism') {
+        return json({ data: { ranks: [{ name: 'Apprentice', minSkill: 1, maxSkill: 75 }], recipes: [] }, meta: { ...meta, total: 0 } });
+      }
       const item = /^\/items\/(\d+)$/.exec(path);
+      if (item && fake.missingItems.has(Number(item[1]))) return json({ error: 'not_found' }, 404);
       if (item) return json({ data: { id: Number(item[1]), name: `Item ${item[1]}`, sellPrice: Number(item[1]) % 97 }, meta });
       return json({ error: 'not_found' }, 404);
     }) as typeof fetch,

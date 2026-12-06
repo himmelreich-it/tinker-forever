@@ -148,7 +148,7 @@ export function Gathering() {
             </div>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
               {current.zones.map((z) => (
-                <li key={z.zoneId || z.zoneName}>
+                <li key={z.zoneName}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
                     <span>{z.zoneName}</span>
                     <span className="muted">

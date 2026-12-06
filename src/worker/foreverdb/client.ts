@@ -9,11 +9,17 @@ import type { Db } from '../../db/client.ts';
 
 export const BASE_URL = 'https://foreverdb.net/api/v1';
 
-export class BudgetExhausted extends Error {
-  constructor(used: number, limit: number) {
-    super(`ForeverDB daily budget spent (${used}/${limit}); resuming tomorrow (UTC)`);
+/** Errors after which further ForeverDB calls this round are pointless. */
+export class ForeverDbUnavailable extends Error {}
+
+export class BudgetExhausted extends ForeverDbUnavailable {
+  constructor(limit: number) {
+    super(`ForeverDB daily budget spent (${limit} requests); resuming tomorrow (UTC)`);
   }
 }
+
+/** How long to honour a Retry-After before giving up until the next round. */
+const MAX_RETRY_AFTER_S = 120;
 
 export interface ForeverDbOptions {
   key: string;
@@ -52,7 +58,7 @@ export class ForeverDbApi {
       on conflict (day) do update set requests = foreverdb_usage.requests + 1
       where foreverdb_usage.requests < ${this.options.dailyLimit}
       returning requests`;
-    if (!row) throw new BudgetExhausted(this.options.dailyLimit, this.options.dailyLimit);
+    if (!row) throw new BudgetExhausted(this.options.dailyLimit);
   }
 
   /** Wait so calls are at least a minute / perMinute apart. */
@@ -63,7 +69,8 @@ export class ForeverDbApi {
     this.lastCall = this.options.now();
   }
 
-  async get<T>(path: string, params: Record<string, string | number> = {}): Promise<ForeverDbResponse<T>> {
+  /** GET an API path. Returns null on 404; throws ForeverDbUnavailable when calling on makes no sense. */
+  async get<T>(path: string, params: Record<string, string | number> = {}): Promise<ForeverDbResponse<T> | null> {
     const url = new URL(`${BASE_URL}${path}`);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
     for (let attempt = 0; ; attempt++) {
@@ -77,12 +84,17 @@ export class ForeverDbApi {
           Accept: 'application/json',
         },
       });
-      if (res.status === 429 && attempt < 3) {
+      if (res.status === 429) {
         const retryAfter = Number(res.headers.get('retry-after') ?? 60);
-        await this.options.sleep(Math.min(Number.isFinite(retryAfter) ? retryAfter : 60, 3600) * 1000);
+        const wait = Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : 60;
+        if (attempt >= 2 || wait > MAX_RETRY_AFTER_S)
+          throw new ForeverDbUnavailable(`ForeverDB rate limit (429, retry after ${wait}s); next round`);
+        await this.options.sleep(wait * 1000);
         continue;
       }
-      if (res.status === 402) throw new Error('ForeverDB: subscription required (402) for this key');
+      if (res.status === 402) throw new ForeverDbUnavailable('ForeverDB: subscription required (402) for this key');
+      if (res.status === 401 || res.status === 403) throw new ForeverDbUnavailable(`ForeverDB refused the key (HTTP ${res.status})`);
+      if (res.status === 404) return null;
       if (!res.ok) throw new Error(`ForeverDB ${url.pathname}${url.search}: HTTP ${res.status}`);
       const body = (await res.json()) as ForeverDbResponse<T>;
       const key = `${url.pathname.replace('/api/v1', '')}${url.search}`;

@@ -91,7 +91,7 @@ Runs on the home server. TypeScript on Node for the background work and the web 
 
 Two parts:
 - **Background worker:** fetches from ForeverDB and Blizzard on a schedule and keeps within the rate limits.
-- **Website:** reads only from the database.
+- **Website:** reads from the database. The Status page also changes settings: the AH cut, alerts and which professions are enabled.
 
 Two containers from one image, so a slow or failing fetch never holds up the website.
 

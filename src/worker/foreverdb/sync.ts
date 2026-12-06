@@ -10,12 +10,15 @@ const GATHERING = new Set(['herbalism', 'mining', 'skinning', 'fishing']);
 
 export async function currentBuild(api: ForeverDbApi): Promise<string | null> {
   const body = await api.get<{ build?: string }>('/meta');
+  if (!body) throw new Error('ForeverDB /meta not found');
   return body.data?.build ?? body.meta?.build ?? null;
 }
 
 /**
  * Load one profession's recipes, ranks and (for gathering ones) nodes, unless
- * they were already loaded for this game build. Recipe data only changes with a build.
+ * they were already loaded completely for this game build. Recipe data only
+ * changes with a build. A load where anything couldn't be mapped is stored but
+ * not marked complete, so it is tried again next round (after a mapping fix too).
  */
 export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, build: string | null): Promise<string> {
   const key = `foreverdb:${slug}`;
@@ -27,6 +30,7 @@ export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, b
   let skipped = 0;
   for (let page = 0; page < MAX_PAGES; page++) {
     const body = await api.get(`/professions/${slug}`, { limit: PAGE, offset: page * PAGE });
+    if (!body) throw new Error(`ForeverDB has no profession "${slug}"`);
     const mapped = mapProfessionPage(body);
     if (page === 0) ranks = mapped.ranks;
     skipped += mapped.skipped;
@@ -35,34 +39,43 @@ export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, b
     const seen = (page + 1) * PAGE;
     if (mapped.recipes.length + mapped.skipped < PAGE || (mapped.total !== null && seen >= mapped.total)) break;
   }
-  if (recipes.size === 0 && !GATHERING.has(slug)) {
+  const gathering = GATHERING.has(slug);
+  if (recipes.size === 0 && !gathering) {
     throw new Error(`no ${slug} recipes could be mapped (${skipped} skipped): compare src/worker/foreverdb/mapping.ts with upstream_raw`);
   }
   if (recipes.size) await replaceRecipes(sql, slug, [...recipes.values()]);
   if (ranks.length) await replaceRanks(sql, slug, ranks);
 
   let nodes = 0;
-  if (GATHERING.has(slug)) {
-    const g = mapGathering(await api.get(`/gathering/${slug}`));
+  if (gathering) {
+    const body = await api.get(`/gathering/${slug}`);
+    if (!body) throw new Error(`ForeverDB has no gathering data for "${slug}"`);
+    const g = mapGathering(body);
     skipped += g.skipped;
     nodes = g.nodes.length;
-    if (nodes) {
-      await upsertItems(
-        sql,
-        g.nodes.flatMap((n) => (n.itemId === null ? [] : [{ id: n.itemId }])),
-      );
-      await replaceGathering(sql, slug, g.nodes, g.bestZones);
+    if (nodes === 0) {
+      throw new Error(`no ${slug} nodes could be mapped (${g.skipped} skipped): compare src/worker/foreverdb/mapping.ts with upstream_raw`);
     }
+    await upsertItems(
+      sql,
+      g.nodes.flatMap((n) => (n.itemId === null ? [] : [{ id: n.itemId }])),
+    );
+    await replaceGathering(sql, slug, g.nodes, g.bestZones);
   }
-  await sql`
-    insert into sync_state (key, build, synced_at) values (${key}, ${build}, now())
-    on conflict (key) do update set build = excluded.build, synced_at = excluded.synced_at`;
+
+  const complete = skipped === 0 && ranks.length > 0;
+  if (complete) {
+    await sql`
+      insert into sync_state (key, build, synced_at) values (${key}, ${build}, now())
+      on conflict (key) do update set build = excluded.build, synced_at = excluded.synced_at`;
+  }
   return [
     `build ${build ?? '?'}`,
     `${recipes.size} recipes`,
     `${ranks.length} ranks`,
     nodes ? `${nodes} nodes` : '',
     skipped ? `${skipped} skipped` : '',
+    complete ? '' : 'incomplete, retrying next round',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -71,6 +84,7 @@ export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, b
 /**
  * Vendor sell prices Blizzard doesn't have, for items the enabled professions
  * use or make, at most `max` lookups per call; the rest follow next round.
+ * An item ForeverDB doesn't know is marked checked like any other.
  */
 export async function fillVendorPrices(sql: Db, api: ForeverDbApi, max: number): Promise<string> {
   const gaps = await sql<{ id: number }[]>`
@@ -83,7 +97,8 @@ export async function fillVendorPrices(sql: Db, api: ForeverDbApi, max: number):
     order by i.id limit ${max}`;
   let filled = 0;
   for (const { id } of gaps) {
-    const item = mapItem(await api.get(`/items/${id}`));
+    const body = await api.get(`/items/${id}`);
+    const item = body ? mapItem(body) : null;
     if (item?.vendorSell) filled++;
     if (item) await upsertItems(sql, [item]);
     await sql`update items set foreverdb_checked_at = now() where id = ${id}`;

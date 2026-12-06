@@ -121,7 +121,7 @@ export function mapProfessionPage(body: { data: unknown; meta?: Record<string, u
     for (const g of asArray(pick(r, 'reagents', 'materials'))) {
       const gr = asRecord(g);
       const gid = num.safeParse(pick(gr, 'id', 'itemId'));
-      const qty = num.safeParse(pick(gr, 'count', 'quantity', 'qty') ?? 1);
+      const qty = num.safeParse(pick(gr, 'count', 'quantity', 'qty'));
       if (!gid.success || !qty.success || qty.data <= 0) {
         badReagent = true;
         continue;
@@ -137,6 +137,7 @@ export function mapProfessionPage(body: { data: unknown; meta?: Record<string, u
       const v = optNum.safeParse(pick(skill, k, ...alt));
       return v.success ? (v.data ?? null) : null;
     };
+    // A recipe that names no count makes one, as in the game's own recipe data.
     const fallback = makesCount.success ? (makesCount.data ?? 1) : 1;
     recipes.push({
       id: id.data,
@@ -209,15 +210,23 @@ export function mapGathering(body: { data: unknown }): MappedGathering {
     }
     const item = optNum.safeParse(pick(r, 'itemId') ?? pick(asRecord(pick(r, 'item')), 'id'));
     const classic = costSource(pick(r, 'countSource', 'source')) !== 'forever';
-    const zones = asArray(pick(r, 'zones'))
-      .map((z) => asRecord(z))
-      .filter((z): z is Record<string, unknown> => !!z)
-      .map((z) => ({
-        zoneId: Number(pick(z, 'id', 'uiMapId', 'zoneId') ?? 0),
-        zoneName: String(pick(z, 'name', 'zone') ?? '?'),
-        count: Number(pick(z, 'count', 'nodes', 'spawns') ?? 0),
-        source: (classic ? 'classic' : 'forever') as 'classic' | 'forever',
-      }));
+    const zones: GatherNodeRecord['zones'] = [];
+    for (const raw of asArray(pick(r, 'zones'))) {
+      const z = asRecord(raw);
+      const zoneName = pick<string>(z, 'name', 'zone');
+      const count = num.safeParse(pick(z, 'count', 'nodes', 'spawns'));
+      const zoneId = optNum.safeParse(pick(z, 'id', 'uiMapId', 'zoneId'));
+      if (!z || typeof zoneName !== 'string' || !count.success) {
+        skipped++;
+        continue;
+      }
+      zones.push({
+        zoneId: zoneId.success ? (zoneId.data ?? null) : null,
+        zoneName,
+        count: count.data,
+        source: classic ? 'classic' : 'forever',
+      });
+    }
     nodes.push({ name, itemId: item.success ? (item.data ?? null) : null, skill: skill.data, zones });
   }
   const bestZones: BestZonesRecord[] = [];

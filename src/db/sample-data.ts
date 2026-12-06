@@ -6,6 +6,8 @@
  * Deterministic: the same `now` always gives the same database.
  */
 
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { type ItemRecord, type RecipeRecord, replaceGathering, replaceRanks, replaceRecipes, setSetting, upsertItems } from './catalog.ts';
 import type { Db } from './client.ts';
 import { insertAggregatedSnapshot } from './market-write.ts';
@@ -444,11 +446,29 @@ function reagentId(ref: string | number): number {
   return typeof ref === 'number' ? ref : herb(ref);
 }
 
+/** Every table that holds fetched or derived data (not settings or professions). */
+async function clearData(sql: Db): Promise<void> {
+  await sql`truncate ah_snapshots, ah_auctions, alert_state, job_runs, items, recipes, gather_nodes,
+    gather_best_zones, profession_ranks, upstream_raw, sync_state, foreverdb_usage restart identity cascade`;
+}
+
+/**
+ * Leave sample mode: drop all sample data and the sample house, so the worker
+ * starts from scratch with live data. Does nothing to a database already live.
+ */
+export async function leaveSampleMode(sql: Db): Promise<boolean> {
+  const [mode] = await sql<{ value: string }[]>`select value from settings where key = 'data_mode'`;
+  if (mode?.value !== 'sample') return false;
+  await clearData(sql);
+  // The built-in First Aid recipes went with the sample data; put them back.
+  await sql.unsafe(await readFile(join(import.meta.dirname, '..', '..', 'migrations', '002_first_aid_recipes.sql'), 'utf8'));
+  await setSetting(sql, 'houses', []);
+  await setSetting(sql, 'data_mode', 'live');
+  return true;
+}
+
 export async function seedSampleData(sql: Db, now: Date): Promise<void> {
-  await sql.begin(async (tx) => {
-    await tx`truncate ah_snapshots, ah_auctions, alert_state, job_runs, items, recipes, gather_nodes,
-      gather_best_zones, profession_ranks, upstream_raw, foreverdb_usage restart identity cascade`;
-  });
+  await clearData(sql);
 
   const items: ItemRecord[] = [
     ...HERBS.map(([id, name, , , , sell]) => ({ id, name, quality: 1, vendorSell: sell, vendorSellSource: 'blizzard' as const })),
@@ -507,7 +527,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
       name,
       itemId: herb(name),
       skill,
-      zones: zones.map(([zoneName, count]) => ({ zoneId: ZONES[zoneName] ?? 0, zoneName, count, source: 'classic' as const })),
+      zones: zones.map(([zoneName, count]) => ({ zoneId: ZONES[zoneName] ?? null, zoneName, count, source: 'classic' as const })),
     })),
     [
       { minSkill: 1, maxSkill: 70, zones: ['Elwynn Forest', 'Dun Morogh'], nodes: ['Peacebloom', 'Silverleaf', 'Earthroot'] },

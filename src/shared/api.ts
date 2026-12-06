@@ -119,7 +119,7 @@ export interface RanksResponse {
 }
 
 export interface GatherZone {
-  zoneId: number;
+  zoneId: number | null;
   zoneName: string;
   count: number;
   source: ValueSource;

@@ -30,3 +30,11 @@ export function databaseUrl(): string {
   }
   return url;
 }
+
+/** Stop unless `url` points at this machine: for commands that wipe data. */
+export function assertLocal(url: string, what: string): void {
+  const host = new URL(url).hostname;
+  if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) {
+    throw new Error(`refusing: ${what}, and the database is on ${host}, not this machine`);
+  }
+}

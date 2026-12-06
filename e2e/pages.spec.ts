@@ -120,6 +120,13 @@ test('status: sources, budget, professions and settings', async ({ page }) => {
   await page.getByRole('button', { name: 'Enable Mining' }).click();
   await expect(page.getByRole('switch', { name: 'Enable Mining' })).toHaveAttribute('aria-checked', 'true');
 
+  // An empty AH cut isn't saved as 0%.
+  await page.getByLabel('AH cut').fill('');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('alert')).toContainText('the AH cut must be a number from 0 to 50');
+  await expect(page.getByText('Saved.')).toHaveCount(0);
+  expect((await (await page.request.get('/api/status')).json()).data.ahCutPct).toBe(5);
+
   // The AH cut changes what the recipe page shows.
   await page.getByLabel('AH cut').fill('10');
   await page.getByRole('button', { name: 'Save' }).click();

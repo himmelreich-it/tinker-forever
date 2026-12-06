@@ -119,8 +119,10 @@ export async function flips(sql: Db, now: Date): Promise<{ settings: Settings; m
   const settings = await loadSettings(sql);
   const house = mainHouse(settings)?.id ?? null;
   const market = await loadMarket(sql, house, [], now);
-  if (market.snapshotId === null || house === null) return { settings, market, flips: [] };
-  const since = new Date(now.getTime() - 7 * 86_400_000);
+  if (market.snapshotId === null || market.snapshotAt === null || house === null) return { settings, market, flips: [] };
+  // History of each flip in the week up to the snapshot shown (which may be older than a week).
+  const until = market.snapshotAt;
+  const since = new Date(until.getTime() - 7 * 86_400_000);
   const rows = await sql<
     {
       kind: 'direct' | 'craft';
@@ -150,7 +152,7 @@ export async function flips(sql: Db, now: Date): Promise<{ settings: Settings; m
     cross join lateral (
       select min(s.fetched_at) as first_seen, count(*)::int as seen
       from flips f2 join ah_snapshots s on s.id = f2.snapshot_id
-      where s.house = ${house} and s.fetched_at > ${since}::timestamptz and s.fetched_at <= ${now}::timestamptz
+      where s.house = ${house} and s.fetched_at > ${since}::timestamptz and s.fetched_at <= ${until}::timestamptz
         and f2.kind = f.kind and f2.item_id = f.item_id
     ) h
     where f.snapshot_id = ${market.snapshotId}
@@ -189,8 +191,10 @@ export async function sourceStatus(sql: Db, settings: Settings, professions: Pro
   ];
   const labels = new Map([
     ...expected,
+    ['foreverdb', 'ForeverDB · game build'],
     ['foreverdb:items', 'Vendor sell prices · ForeverDB for the gaps'],
     ['forever-ah', 'Forever AH cross-check'],
+    ['retention', 'History clean-up'],
   ]);
   const jobs = [...new Set([...expected.map(([j]) => j), ...byJob.keys()])];
   return jobs.map((job) => {

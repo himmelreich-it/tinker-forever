@@ -35,7 +35,13 @@ export function Status() {
   };
   const submitCut = (e: FormEvent) => {
     e.preventDefault();
-    void save({ ahCutPct: Number(cut) });
+    const value = Number(cut);
+    if (cut.trim() === '' || !Number.isFinite(value) || value < 0 || value > 50) {
+      setSaved(false);
+      setError('the AH cut must be a number from 0 to 50');
+      return;
+    }
+    void save({ ahCutPct: value });
   };
 
   const usedPct = foreverdb.dailyLimit ? Math.min(100, Math.round((foreverdb.today / foreverdb.dailyLimit) * 100)) : 0;
@@ -154,7 +160,7 @@ export function Status() {
           <h2 id="h-set" className="h">
             Settings
           </h2>
-          <form onSubmit={submitCut} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <form onSubmit={submitCut} noValidate style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <label htmlFor={cutId} style={{ minWidth: 120 }}>
               AH cut
             </label>
@@ -162,6 +168,7 @@ export function Status() {
               id={cutId}
               className="in"
               type="number"
+              required
               min={0}
               max={50}
               step={0.5}
