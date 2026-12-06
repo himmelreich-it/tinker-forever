@@ -106,7 +106,6 @@ Two containers from one image, so a slow or failing fetch never holds up the web
 - **ForeverDB terms:** whether a key is fine for a tailnet-only site. To ask ForeverDB.
 - **ForeverDB response format:** the docs describe the profession, recipe and gathering responses in prose only. The mapping in `src/worker/foreverdb/mapping.ts` is a best reading of that prose; check it against the first real responses (kept in the `upstream_raw` table).
 - **Herbs and items:** whether ForeverDB's gathering data links herbs to their item. Check in the first real response.
-- **AH listing price:** whether a Blizzard AH listing's price is per item or for the whole stack. This affects every non-commodity price. To verify with the API key in Claude Code, by comparing a few listings with what the in-game AH shows.
 - **Deposit:** whether the 1 copper minimum is live. Check in game.
 
 ## Decided
@@ -116,4 +115,5 @@ Two containers from one image, so a slow or failing fetch never holds up the web
 - **Profession pairings:** a hand-maintained list.
 - **AH cut:** a setting, default 5%.
 - **Stack:** TypeScript on Node, Postgres, React; the Python prototype is retired.
+- **AH listing price:** settled on a real EU snapshot (December 2026). Every non-commodity auction is a single item with a buyout; stackable goods are commodities with a per-item `unit_price`. Each auction has a stable `id` and a `time_left` bucket, which the sold-per-day estimate relies on. One Alliance house is about 330,000 auctions (31 MB) per pull.
 - **Sold per day:** each hourly snapshot is compared with the previous one. An auction that vanished while it still had more than two hours left counts as sold; one that vanished near its end counts as expired.

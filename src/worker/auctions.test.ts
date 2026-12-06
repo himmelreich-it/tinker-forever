@@ -28,6 +28,31 @@ describe('normalizeAuctions', () => {
   });
 });
 
+describe('normalizeAuctions on the real Forever shape', () => {
+  // Shapes as seen in a real EU snapshot (December 2026), values made up:
+  // auctions are single items with a buyout (some bid-only), items can carry
+  // context and modifiers, stackables come as commodities with unit_price.
+  it('reads both payloads', () => {
+    const auctions = {
+      _links: {},
+      id: 110,
+      name: 'Alliance Auction House',
+      ruleset: {},
+      commodities: {},
+      auctions: [
+        { id: 11, item: { id: 1737 }, buyout: 300, quantity: 1, time_left: 'SHORT' },
+        { id: 12, item: { id: 253982, context: 1, modifiers: [{ type: 28, value: 5250 }] }, buyout: 1595, quantity: 1, time_left: 'LONG' },
+        { id: 13, item: { id: 13048 }, bid: 40000, quantity: 1, time_left: 'MEDIUM' },
+      ],
+    };
+    const commodities = { _links: {}, auctions: [{ id: 21, item: { id: 4306 }, quantity: 75, unit_price: 403, time_left: 'VERY_LONG' }] };
+    expect(normalizeAuctions([auctions, commodities])).toEqual({
+      listings: [l(11, 1737, 1, 300, 'SHORT'), l(12, 253982, 1, 1595, 'LONG'), l(21, 4306, 75, 403, 'VERY_LONG')],
+      skipped: 0,
+    });
+  });
+});
+
 describe('aggregatePrices', () => {
   it('gives min price, the 10% quantile price, quantity and auction count', () => {
     const book = orderBook([l(1, 7, 1, 10), l(2, 7, 9, 50), l(3, 7, 90, 80)]);

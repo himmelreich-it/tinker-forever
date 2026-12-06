@@ -26,7 +26,8 @@ const PayloadSchema = z.object({ auctions: z.array(z.unknown()).optional() });
 
 /**
  * Listings from the auctions and commodities payloads. Bid-only auctions are skipped.
- * `buyout` is taken as the price of the whole stack (open question in tinker-forever.md).
+ * In Forever every non-commodity auction is a single item (checked on a real EU
+ * snapshot, December 2026); `buyout` is still divided by quantity in case that changes.
  */
 export function normalizeAuctions(payloads: unknown[]): { listings: Listing[]; skipped: number } {
   const listings: Listing[] = [];
