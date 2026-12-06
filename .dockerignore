@@ -12,8 +12,5 @@ designs
 docs
 e2e
 test
-static
-*.py
-__pycache__
 CLAUDE*.md
 **/*.test.ts

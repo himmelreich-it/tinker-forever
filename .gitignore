@@ -1,11 +1,6 @@
 *.env
 !*.env.example
 .env
-config.toml
-items.json
-state.json
-history.db*
-__pycache__/
 CLAUDE.local.md
 node_modules/
 dist/
