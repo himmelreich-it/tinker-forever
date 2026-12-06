@@ -14,6 +14,7 @@ insert into settings (key, value) values
   ('houses', '[]'),
   ('faction', '"alliance"'),
   ('alerts', '{"enabled": false, "min_profit": 5000, "realert_hours": 6}'),
+  ('foreverdb', '{"daily_limit": 10000, "per_minute": 60}'),
   ('data_mode', '"live"');
 
 -- Professions -----------------------------------------------------------------

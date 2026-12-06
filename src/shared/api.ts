@@ -97,3 +97,124 @@ export interface ProfessionsResponse {
 export interface ApiError {
   error: string;
 }
+
+export interface Rank {
+  rank: number;
+  name: string;
+  minSkill: number;
+  maxSkill: number;
+  charLevel: number | null;
+  cost: number | null;
+  costSource: ValueSource | null;
+}
+
+export interface RanksResponse {
+  profession: Profession;
+  ranks: Rank[];
+}
+
+export interface GatherZone {
+  zoneId: number;
+  zoneName: string;
+  count: number;
+  source: ValueSource;
+}
+
+export interface GatherNode {
+  name: string;
+  itemId: number | null;
+  skill: number;
+  /** Cheapest AH listing per item, and what's left after the cut. */
+  ahPrice: number | null;
+  ahNet: number | null;
+  soldPerDay: number | null;
+  listed: number | null;
+  zones: GatherZone[];
+  /** The recipe that gets the most out of one of these, after the other materials. */
+  bestUse: { recipeId: number; recipeName: string; profession: string; perItem: number } | null;
+  verdict: 'craft' | 'sell' | 'even' | null;
+}
+
+export interface BestZones {
+  minSkill: number;
+  maxSkill: number;
+  zones: string[];
+  nodes: string[];
+}
+
+export interface GatheringResponse {
+  data: DataInfo;
+  profession: Profession;
+  nodes: GatherNode[];
+  bestZones: BestZones[];
+}
+
+export type MaterialKind = 'gathered' | 'vendor' | 'crafted' | 'other';
+
+export interface Material {
+  itemId: number;
+  name: string | null;
+  kind: MaterialKind;
+  price: number | null;
+  priceFrom: 'ah' | 'vendor' | null;
+  vendorNote: string | null;
+  /** Cheapest AH listing over time: [ISO time, copper] in even buckets, oldest first. */
+  trend: [string, number][];
+  /** Change of the AH price over the trend period, in percent; null without history. */
+  changePct: number | null;
+  soldPerDay: number | null;
+  listed: number | null;
+  usedIn: { recipeId: number; name: string; profession: string }[];
+}
+
+export interface MaterialsResponse {
+  data: DataInfo;
+  materials: Material[];
+}
+
+export interface FlipRow {
+  kind: 'direct' | 'craft';
+  itemId: number;
+  name: string;
+  units: number;
+  profit: number;
+  spend: number;
+  buyPrice: number;
+  sellPrice: number;
+  sellSource: 'blizzard' | 'foreverdb' | null;
+  detail: string;
+  /** Profession and skill needed for a craft flip; null when none is. */
+  needs: { profession: string; professionName: string; skill: number } | null;
+  /** First time this flip showed up in the last 7 days, and in how many snapshots. */
+  firstSeen: string;
+  seenSnapshots: number;
+}
+
+export interface FlipsResponse {
+  data: DataInfo;
+  alerts: { enabled: boolean; minProfit: number };
+  flips: FlipRow[];
+}
+
+export interface SourceStatus {
+  job: string;
+  label: string;
+  lastRun: string | null;
+  ok: boolean | null;
+  message: string | null;
+}
+
+export interface StatusResponse {
+  data: DataInfo;
+  sources: SourceStatus[];
+  foreverdb: { keyConfigured: boolean; today: number; dailyLimit: number; perMinute: number };
+  houses: { id: number; name: string }[];
+  alerts: { enabled: boolean; minProfit: number; realertHours: number };
+  professions: Profession[];
+}
+
+export interface SettingsUpdate {
+  ahCutPct?: number;
+  alerts?: { enabled?: boolean; minProfit?: number };
+  professions?: Record<string, boolean>;
+}

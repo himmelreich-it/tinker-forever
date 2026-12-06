@@ -1,6 +1,8 @@
-import postgres, { type Sql } from 'postgres';
+import postgres, { type Sql, type TransactionSql } from 'postgres';
 
 export type Db = Sql;
+/** Anything that runs queries: the pool or an open transaction. */
+export type Querier = Sql | TransactionSql;
 
 /**
  * Connect to Postgres. int8 (bigint, count(*)) comes back as a JS number:

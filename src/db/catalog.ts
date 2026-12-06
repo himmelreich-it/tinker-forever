@@ -4,7 +4,7 @@
  * ever hold the normalized model.
  */
 import type { Faction, LearnKind, ValueSource } from '../shared/api.ts';
-import type { Db } from './client.ts';
+import type { Db, Querier } from './client.ts';
 
 export interface ItemRecord {
   id: number;
@@ -152,7 +152,7 @@ export async function replaceGathering(
   });
 }
 
-export async function setSetting(sql: Db, key: string, value: unknown): Promise<void> {
+export async function setSetting(sql: Querier, key: string, value: unknown): Promise<void> {
   await sql`
     insert into settings (key, value) values (${key}, ${sql.json(value as never)})
     on conflict (key) do update set value = excluded.value`;
