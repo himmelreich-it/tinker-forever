@@ -18,13 +18,14 @@
     "db:seed": "node --env-file-if-exists=.env src/scripts/seed.ts",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json && tsc -p web/tsconfig.json",
     "test": "vitest run --project unit",
     "test:int": "vitest run --project integration",
     "test:e2e": "playwright test",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "verify": "pnpm check && pnpm test:int && pnpm build && pnpm test:e2e",
-    "db:reset": "node --env-file-if-exists=.env src/db/reset-cli.ts"
+    "db:reset": "node --env-file-if-exists=.env src/db/reset-cli.ts",
+    "design:shots": "node e2e/design-shots.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
