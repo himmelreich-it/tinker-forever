@@ -83,7 +83,7 @@ describe('sample data through the API', () => {
 
   it('reports data sources and the ForeverDB budget', async () => {
     const body = await get<StatusResponse>('/api/status');
-    expect(body.sources.find((s) => s.job === 'ah:1')).toMatchObject({ label: 'Blizzard AH · Alliance · EU', ok: true });
+    expect(body.sources.find((s) => s.job === 'ah:1')).toMatchObject({ label: 'Blizzard AH · Alliance', ok: true });
     expect(body.sources.find((s) => s.job === 'forever-ah')).toMatchObject({ ok: false });
     expect(body.foreverdb).toEqual({ keyConfigured: false, today: 1240, dailyLimit: 10000, perMinute: 60 });
   });

@@ -75,6 +75,9 @@ export interface RecipeRow {
 
 export interface DataInfo {
   mode: DataMode;
+  region: string;
+  /** The auction house prices come from. */
+  house: { id: number; name: string } | null;
   ahCutPct: number;
   faction: Faction;
   /** Time of the latest AH snapshot, ISO 8601, or null before the first one. */

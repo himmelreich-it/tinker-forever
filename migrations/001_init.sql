@@ -105,6 +105,8 @@ create table recipe_reagents (
   recipe_id int not null references recipes (id) on delete cascade,
   item_id int not null,
   quantity int not null check (quantity > 0),
+  -- order as the game lists the materials
+  position int not null default 0,
   primary key (recipe_id, item_id)
 );
 

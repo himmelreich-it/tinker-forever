@@ -74,6 +74,8 @@ describe('GET /api/professions/:slug/recipes', () => {
     expect(body.profession).toMatchObject({ slug: 'alchemy', kind: 'crafting', partners: ['herbalism'] });
     expect(body.data).toEqual({
       mode: 'live',
+      region: 'eu',
+      house: { id: HOUSE, name: 'Alliance · EU' },
       ahCutPct: 5,
       faction: 'alliance',
       snapshotAt: NOW.toISOString(),

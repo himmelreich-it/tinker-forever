@@ -77,8 +77,10 @@ export async function replaceRecipes(sql: Db, profession: string, recipes: Recip
         values (${r.id}, ${profession}, ${r.name}, ${r.itemId}, ${r.makes?.min ?? 1}, ${r.makes?.max ?? 1},
           ${r.skill.orange}, ${r.skill.yellow}, ${r.skill.green}, ${r.skill.grey}, ${r.skill.source ?? 'forever'},
           ${r.category ?? null}, ${r.seenInForever ?? true})`;
-      for (const g of r.reagents) {
-        await tx`insert into recipe_reagents (recipe_id, item_id, quantity) values (${r.id}, ${g.itemId}, ${g.quantity})`;
+      for (const [position, g] of r.reagents.entries()) {
+        await tx`
+          insert into recipe_reagents (recipe_id, item_id, quantity, position)
+          values (${r.id}, ${g.itemId}, ${g.quantity}, ${position})`;
       }
       for (const s of r.sources) {
         await tx`

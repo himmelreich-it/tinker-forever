@@ -18,6 +18,8 @@ export async function listProfessions(sql: Db): Promise<Profession[]> {
 export function dataInfo(settings: Settings, market: Market): DataInfo {
   return {
     mode: settings.data_mode,
+    region: settings.region,
+    house: mainHouse(settings),
     ahCutPct: settings.ah_cut_pct,
     faction: settings.faction,
     snapshotAt: market.snapshotAt?.toISOString() ?? null,
@@ -70,7 +72,7 @@ export async function loadRecipeInputs(sql: Db, profession: string): Promise<Rec
   >`
     select r.id, r.name, r.item_id, r.makes_min, r.makes_max,
       r.skill_orange, r.skill_yellow, r.skill_green, r.skill_grey, r.skill_source,
-      coalesce((select json_agg(json_build_object('itemId', g.item_id, 'quantity', g.quantity) order by g.item_id)
+      coalesce((select json_agg(json_build_object('itemId', g.item_id, 'quantity', g.quantity) order by g.position, g.item_id)
                 from recipe_reagents g where g.recipe_id = r.id), '[]') as reagents,
       coalesce((select json_agg(json_build_object(
                   'kind', s.kind, 'faction', s.faction, 'cost', s.cost, 'costSource', s.cost_source,

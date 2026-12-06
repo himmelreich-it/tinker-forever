@@ -56,3 +56,12 @@ export async function resetData(page: Page): Promise<void> {
   const res = await page.request.post('/__test/reset');
   expect(res.ok()).toBe(true);
 }
+
+/** The page fits the viewport: nothing makes it scroll sideways (wide tables scroll inside their own box). */
+export async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const { scroll, client } = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(scroll, 'page width beyond the viewport').toBeLessThanOrEqual(client);
+}

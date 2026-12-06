@@ -10,7 +10,7 @@ import { type ItemRecord, type RecipeRecord, replaceGathering, replaceRanks, rep
 import type { Db } from './client.ts';
 import { insertAggregatedSnapshot } from './market-write.ts';
 
-export const SAMPLE_HOUSE = { id: 1, name: 'Alliance · EU' };
+export const SAMPLE_HOUSE = { id: 1, name: 'Alliance' };
 const HOURS = 7 * 24;
 
 // [id, name, AH price, sold per day, listed, vendor sell]
