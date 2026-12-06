@@ -187,7 +187,7 @@ export async function sourceStatus(sql: Db, settings: Settings, professions: Pro
     ...settings.houses.map((h): [string, string] => [`ah:${h.id}`, `Blizzard AH · ${h.name}`]),
     ...professions.filter((p) => p.enabled).map((p): [string, string] => [`foreverdb:${p.slug}`, `ForeverDB · ${p.name}`]),
   ];
-  const labels = new Map(expected);
+  const labels = new Map([...expected, ['foreverdb:items', 'Vendor sell prices · ForeverDB for the gaps'], ['forever-ah', 'Forever AH cross-check']]);
   const jobs = [...new Set([...expected.map(([j]) => j), ...byJob.keys()])];
   return jobs.map((job) => {
     const run = byJob.get(job);

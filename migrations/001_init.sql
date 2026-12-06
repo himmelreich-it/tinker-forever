@@ -246,6 +246,13 @@ create table upstream_raw (
   primary key (source, path)
 );
 
+-- What was last synced from where, to refresh only on a new game build.
+create table sync_state (
+  key text primary key,
+  build text,
+  synced_at timestamptz not null
+);
+
 create table foreverdb_usage (
   day date primary key,
   requests int not null

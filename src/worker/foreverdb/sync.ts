@@ -1,0 +1,92 @@
+import type { RankRecord, RecipeRecord } from '../../db/catalog.ts';
+import { replaceGathering, replaceRanks, replaceRecipes, upsertItems } from '../../db/catalog.ts';
+import type { Db } from '../../db/client.ts';
+import type { ForeverDbApi } from './client.ts';
+import { mapGathering, mapItem, mapProfessionPage } from './mapping.ts';
+
+const PAGE = 100;
+const MAX_PAGES = 50;
+const GATHERING = new Set(['herbalism', 'mining', 'skinning', 'fishing']);
+
+export async function currentBuild(api: ForeverDbApi): Promise<string | null> {
+  const body = await api.get<{ build?: string }>('/meta');
+  return body.data?.build ?? body.meta?.build ?? null;
+}
+
+/**
+ * Load one profession's recipes, ranks and (for gathering ones) nodes, unless
+ * they were already loaded for this game build. Recipe data only changes with a build.
+ */
+export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, build: string | null): Promise<string> {
+  const key = `foreverdb:${slug}`;
+  const [state] = await sql<{ build: string | null }[]>`select build from sync_state where key = ${key}`;
+  if (state && build && state.build === build) return `up to date (build ${build})`;
+
+  const recipes = new Map<number, RecipeRecord>();
+  let ranks: RankRecord[] = [];
+  let skipped = 0;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const body = await api.get(`/professions/${slug}`, { limit: PAGE, offset: page * PAGE });
+    const mapped = mapProfessionPage(body);
+    if (page === 0) ranks = mapped.ranks;
+    skipped += mapped.skipped;
+    await upsertItems(sql, mapped.items);
+    for (const r of mapped.recipes) recipes.set(r.id, r);
+    const seen = (page + 1) * PAGE;
+    if (mapped.recipes.length + mapped.skipped < PAGE || (mapped.total !== null && seen >= mapped.total)) break;
+  }
+  if (recipes.size === 0 && !GATHERING.has(slug)) {
+    throw new Error(`no ${slug} recipes could be mapped (${skipped} skipped): compare src/worker/foreverdb/mapping.ts with upstream_raw`);
+  }
+  if (recipes.size) await replaceRecipes(sql, slug, [...recipes.values()]);
+  if (ranks.length) await replaceRanks(sql, slug, ranks);
+
+  let nodes = 0;
+  if (GATHERING.has(slug)) {
+    const g = mapGathering(await api.get(`/gathering/${slug}`));
+    skipped += g.skipped;
+    nodes = g.nodes.length;
+    if (nodes) {
+      await upsertItems(
+        sql,
+        g.nodes.flatMap((n) => (n.itemId === null ? [] : [{ id: n.itemId }])),
+      );
+      await replaceGathering(sql, slug, g.nodes, g.bestZones);
+    }
+  }
+  await sql`
+    insert into sync_state (key, build, synced_at) values (${key}, ${build}, now())
+    on conflict (key) do update set build = excluded.build, synced_at = excluded.synced_at`;
+  return [
+    `build ${build ?? '?'}`,
+    `${recipes.size} recipes`,
+    `${ranks.length} ranks`,
+    nodes ? `${nodes} nodes` : '',
+    skipped ? `${skipped} skipped` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * Vendor sell prices Blizzard doesn't have, for items the enabled professions
+ * use or make, at most `max` lookups per call; the rest follow next round.
+ */
+export async function fillVendorPrices(sql: Db, api: ForeverDbApi, max: number): Promise<string> {
+  const gaps = await sql<{ id: number }[]>`
+    select i.id from items i
+    where i.vendor_sell is null and i.blizzard_checked_at is not null and i.foreverdb_checked_at is null
+      and (exists (select 1 from recipe_reagents g join recipes r on r.id = g.recipe_id join professions p on p.slug = r.profession
+                   where p.enabled and g.item_id = i.id)
+        or exists (select 1 from recipes r join professions p on p.slug = r.profession where p.enabled and r.item_id = i.id)
+        or exists (select 1 from gather_nodes n join professions p on p.slug = n.profession where p.enabled and n.item_id = i.id))
+    order by i.id limit ${max}`;
+  let filled = 0;
+  for (const { id } of gaps) {
+    const item = mapItem(await api.get(`/items/${id}`));
+    if (item?.vendorSell) filled++;
+    if (item) await upsertItems(sql, [item]);
+    await sql`update items set foreverdb_checked_at = now() where id = ${id}`;
+  }
+  return `${gaps.length} looked up, ${filled} sell prices filled`;
+}
