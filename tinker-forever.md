@@ -12,7 +12,7 @@ Vendor flipping (buying on the AH and selling to a vendor, directly or after cra
 
 Professions can be switched on and off. Only enabled professions are fetched, refreshed and shown. We start with **Herbalism and Alchemy**, a natural pair: Herbalism supplies Alchemy's herbs.
 
-This matters mostly because of ForeverDB's free tier: 30 requests per minute and 5,000 per day. Enabling one profession at a time keeps the first data load within that budget. More professions can be enabled later without changing anything else.
+This matters mostly because of ForeverDB's request budget (10,000 per day and 60 per minute on the Standard plan). Enabling one profession at a time keeps the first data load within that budget. More professions can be enabled later without changing anything else.
 
 ## What the site shows
 
@@ -69,16 +69,11 @@ Not used: Wowhead (no API, no Forever AH prices yet), Classic databases (Forever
 
 ## Constraints and trade-offs
 
-**ForeverDB rate limits.** 30 requests per minute and 5,000 per day on the free tier. Recipe data only changes with a new game build, so after the first load it barely uses the budget. The background job should spread its calls evenly, keep track of the daily budget, and resume where it left off. The paid tier ($5.99/month, double the limits) is an option if enabling more professions gets slow. It's not needed to start.
+**ForeverDB rate limits.** ForeverDB no longer has a free tier (checked December 2026): the API needs a subscription, Standard at $5.99/month for 10,000 requests per day and 60 per minute, Plus at $14.99 for 50,000 and 120. Recipe data only changes with a new game build, so after the first load it barely uses the budget. The worker spreads its calls evenly, counts them against the daily budget, and picks up the rest in the next round. Both limits are settings.
 
 **ForeverDB terms.** The site will be reachable over the tailnet via Tailscale's HTTPS serve: only devices and people in the tailnet can open it, not the internet (that would be Tailscale Funnel). So it's semi-public: shareable with friends you add to the tailnet, invisible to everyone else.
 
-The free tier requires a visible link to foreverdb.net wherever the data is shown: a footer link covers that. The remaining risk is that personal keys are disabled if used on any website. A tailnet-only site is far from what that rule targets, but it is still a website, and losing the key stops the recipe side. Options:
-- Ask ForeverDB whether this setup is fine with a personal key.
-- Take a website key, which is meant for one site.
-- Take the paid tier.
-
-Asking is cheap and settles it.
+With a subscription the credit link is optional; the site shows it anyway, in the sidebar and the phone footer. Keys must not be shipped inside a distributed plugin or app, which a server-side key doesn't do. Whether ForeverDB is fine with a tailnet-only site is still worth a short question.
 
 **Our own price history versus Forever AH.** Our own snapshots make us independent and let us choose exactly how "sold per day" is estimated. The cost: it takes a few weeks before the history means much, and the busiest AHs are about 9 MB per hourly pull. Forever AH has that history now but is a third-party dependency. Plan: build our own and use Forever AH for comparison at the start.
 
@@ -92,13 +87,13 @@ Asking is cheap and settles it.
 
 ## Setup and architecture (high level)
 
-Runs on the Cubi. Python for the background work and the web backend, Postgres for storage, and a plain HTML, JavaScript and CSS front end.
+Runs on the home server. TypeScript on Node for the background work and the web server, Postgres for storage, and a React front end. `CLAUDE.md` and `README.md` have the technical details.
 
 Two parts:
 - **Background worker:** fetches from ForeverDB and Blizzard on a schedule and keeps within the rate limits.
 - **Website:** reads only from the database.
 
-Both can be one container or two. Two keeps a slow or failing fetch away from the website. One is simpler to run. To decide when we get to the technical design.
+Two containers from one image, so a slow or failing fetch never holds up the website.
 
 ## Phases
 
@@ -108,7 +103,8 @@ Both can be one container or two. Two keeps a slow or failing fetch away from th
 
 ## Open questions
 
-- **ForeverDB terms:** whether a personal key is fine for a tailnet-only site. To ask ForeverDB.
+- **ForeverDB terms:** whether a key is fine for a tailnet-only site. To ask ForeverDB.
+- **ForeverDB response format:** the docs describe the profession, recipe and gathering responses in prose only. The mapping in `src/worker/foreverdb/mapping.ts` is a best reading of that prose; check it against the first real responses (kept in the `upstream_raw` table).
 - **Herbs and items:** whether ForeverDB's gathering data links herbs to their item. Check in the first real response.
 - **AH listing price:** whether a Blizzard AH listing's price is per item or for the whole stack. This affects every non-commodity price. To verify with the API key in Claude Code, by comparing a few listings with what the in-game AH shows.
 - **Deposit:** whether the 1 copper minimum is live. Check in game.
@@ -119,3 +115,5 @@ Both can be one container or two. Two keeps a slow or failing fetch away from th
 - **Houses:** the Alliance AH, EU, to start with.
 - **Profession pairings:** a hand-maintained list.
 - **AH cut:** a setting, default 5%.
+- **Stack:** TypeScript on Node, Postgres, React; the Python prototype is retired.
+- **Sold per day:** each hourly snapshot is compared with the previous one. An auction that vanished while it still had more than two hours left counts as sold; one that vanished near its end counts as expired.

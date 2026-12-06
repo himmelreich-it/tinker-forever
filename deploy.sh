@@ -1,5 +1,6 @@
 #!/bin/sh
-# Build and deploy tinker-forever on the home server. Host paths come from .env (see .env.example).
+# Build and deploy tinker-forever on the home server: web server and worker,
+# data in an existing Postgres. TF_SECRETS_FILE comes from .env (see .env.example).
 
 set -e
 
@@ -7,17 +8,15 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 if [ -f "$SCRIPT_DIR/.env" ]; then
     set -a; . "$SCRIPT_DIR/.env"; set +a
 fi
-: "${TF_DATA_DIR:?Set TF_DATA_DIR in .env (see .env.example)}"
 : "${TF_SECRETS_FILE:?Set TF_SECRETS_FILE in .env (see .env.example)}"
 
 if [ ! -f "$TF_SECRETS_FILE" ]; then
-    echo "Missing $TF_SECRETS_FILE (BNET_CLIENT_ID, BNET_CLIENT_SECRET, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID)." >&2
+    echo "Missing $TF_SECRETS_FILE (DATABASE_URL, BNET_*, optional FOREVERDB_API_KEY, TELEGRAM_*; see tinker-forever.env.example)." >&2
     exit 1
 fi
-mkdir -p "$TF_DATA_DIR"
-[ -f "$TF_DATA_DIR/config.toml" ] || cp "$SCRIPT_DIR/config.example.toml" "$TF_DATA_DIR/config.toml"
+grep -q '^DATABASE_URL=.' "$TF_SECRETS_FILE" || { echo "DATABASE_URL is not set in $TF_SECRETS_FILE." >&2; exit 1; }
 
 echo "Deploying tinker-forever..."
 docker compose --project-directory "$SCRIPT_DIR" -f "$SCRIPT_DIR/docker-compose.yml" up -d --build
 
-echo "Deployment complete. Logs: docker logs -f tinker-forever-ahwatch (or Dozzle :8080). Page: http://$(hostname):8095"
+echo "Deployed. Logs: docker logs -f tinker-forever-worker (or Dozzle). Page: http://$(hostname):8095"

@@ -1,7 +1,26 @@
-FROM python:3.12-slim
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TINKER_DATA=/data
+# One image for both processes: the web server (default) and the worker
+# (`node src/worker/main.ts`). Node runs the TypeScript directly.
+FROM node:26-slim AS deps
 WORKDIR /app
-COPY ahwatch.py tgnotify.py web.py config.example.toml ./
-COPY static ./static
-USER 1000:1000
-CMD ["python", "ahwatch.py", "loop"]
+RUN npm install -g pnpm@12.26.0
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+
+FROM deps AS build
+COPY . .
+RUN pnpm build
+
+FROM deps AS prod-deps
+RUN pnpm install --frozen-lockfile --prod
+
+FROM node:26-slim
+ENV NODE_ENV=production TZ=UTC
+WORKDIR /app
+COPY package.json ./
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY migrations ./migrations
+COPY src ./src
+COPY --from=build /app/dist/web ./dist/web
+USER node
+EXPOSE 8095
+CMD ["node", "src/server/main.ts"]

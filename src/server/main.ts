@@ -12,7 +12,7 @@ const app = await buildApp({
   sql,
   now: fixed ? () => fixed : undefined,
   staticDir: process.env.TF_STATIC_DIR ?? join(import.meta.dirname, '..', '..', 'dist', 'web'),
-  logger: process.env.NODE_ENV === 'production',
+  logger: process.env.NODE_ENV === 'production' ? { level: 'warn' } : false,
 });
 
 const port = Number(process.env.PORT ?? 8095);

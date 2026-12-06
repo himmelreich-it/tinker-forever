@@ -25,7 +25,8 @@ export interface AppOptions {
   now?: () => Date;
   /** Built client (vite build output). Not served when missing. */
   staticDir?: string;
-  logger?: boolean;
+  /** Fastify's logger: off in tests, warnings and errors in production. */
+  logger?: boolean | { level: string };
   /** Whether a ForeverDB key is configured, for the status page. */
   foreverdbKey?: boolean;
 }

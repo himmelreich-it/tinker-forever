@@ -1,47 +1,59 @@
 # Tinker Forever
 
-Analysis tools for WoW: Forever: auction house, recipes, what is cheap to craft and profitable to sell. More to come.
+Analysis tools for WoW: Forever: which professions make gold, and at what skill level. Recipes, materials, gathering, what is cheap to craft and profitable to sell, and vendor flips.
 
 <a href="https://foreverdb.net">Data by <img src="docs/foreverdb-logo.svg" alt="" width="16" height="16" align="absmiddle"> ForeverDB.net</a>
 
 Design: the site plan is in [`tinker-forever.md`](tinker-forever.md), the UI mockups in [`design/`](design/).
 
-## AH watcher
+## What's in it
 
-The first tool is a vendor-flip watcher (see `tinker-forever.md` for the site design). It runs on the home server as two containers:
+- **Recipes:** per profession, what each recipe costs to craft (materials at the cheaper of AH and vendor), what it sells for on the AH after the cut and to a vendor, how many sell per day, and how hard the recipe is to get.
+- **By skill level:** the ranks, what you can make for profit at your skill, and what opens up next.
+- **Gathering:** for each herb, its raw AH value against its best crafted use, and where to find it.
+- **Materials:** everything the enabled professions use, with a 7-day price trend.
+- **Vendor flips:** items to buy on the AH and sell to a vendor, directly or after one craft, with optional Telegram alerts.
+- **Status:** data sources, the ForeverDB budget, enabled professions and settings.
 
-- **tinker-forever-ahwatch**: `ahwatch.py loop` scans every hour, alerts via Telegram, and appends each scan to `history.db`
-- **tinker-forever-web**: `web.py` serves current opportunities and price/profit trends on **:8095** (no auth, LAN/Tailscale only)
+Two processes from one image: the **web server** (API and site) and the **worker**, which takes an hourly Blizzard AH snapshot, estimates sales by following single auctions between snapshots, finds flips, and syncs recipes and gathering data from ForeverDB. Everything lives in Postgres.
 
-Host paths live in `.env` (gitignored; copy `.env.example`), read by both `docker compose` and `deploy.sh`:
+## Development
 
-| Path | What |
-|---|---|
-| `$TF_DATA_DIR/config.toml` | config, seeded from `config.example.toml` on first deploy |
-| `$TF_DATA_DIR/{items,state}.json`, `history.db` | item cache, alert dedup state, scan history |
-| `$TF_SECRETS_FILE` | `BNET_CLIENT_ID`, `BNET_CLIENT_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (`chmod 600`) |
+Needs Node 26, pnpm and Docker.
 
-### First-time setup
+```sh
+pnpm install
+pnpm exec playwright install chromium
+cp .env.example .env
+pnpm db:up        # Postgres 18 in Docker on localhost:54329
+pnpm db:seed      # sample data: Alchemy, Herbalism, a week of AH history
+pnpm dev          # http://localhost:5173
+```
 
-1. Battle.net API client: https://develop.battle.net/access/clients
-2. Telegram bot via @BotFather, message it, then get the chat id:
-   `TELEGRAM_BOT_TOKEN=... python3 tgnotify.py chat-id`
-3. `cp .env.example .env` and set `TF_DATA_DIR` and `TF_SECRETS_FILE`, then `set -a; . ./.env; set +a`.
-   `cp tinker-forever.env.example "$TF_SECRETS_FILE"`, fill it in, `chmod 600`.
-4. Pick houses and check recipes (one-off containers, before the loop starts alerting):
-   ```sh
-   docker build -t tinker-forever:local .
-   R="docker run --rm -i --env-file $TF_SECRETS_FILE -v $TF_DATA_DIR:/data tinker-forever:local python"
-   mkdir -p "$TF_DATA_DIR" && cp -n config.example.toml "$TF_DATA_DIR/config.toml"
-   $R ahwatch.py houses               # put your faction's house + Blackwater in config.toml `houses`
-   $R ahwatch.py check-recipes        # IDs in the example config were entered from memory
-   $R ahwatch.py scan --dry-run --all
-   $R tgnotify.py --title test <<< hi
-   ```
-5. `./deploy.sh`
+`pnpm verify` runs everything: lint, types, unit and integration tests, the build, and Playwright at desktop and phone width (screenshots in `test-results/screens/`). [`CLAUDE.md`](CLAUDE.md) describes how changes are checked before they count as done.
 
-Logs: `docker logs -f tinker-forever-ahwatch` or Dozzle (:8080). A house returning no listings logs a `WARNING` (wrong id/ruleset, or the undocumented API changed).
+## Live data
 
-## Tests
+- **Blizzard AH and vendor sell prices:** a Battle.net API client from https://develop.battle.net/access/clients (`BNET_CLIENT_ID`, `BNET_CLIENT_SECRET`).
+- **Recipes and gathering:** a ForeverDB API key (`FOREVERDB_API_KEY`), a paid subscription from https://foreverdb.net/developers. Without it the recipe side stays empty or on sample data.
+- **Alerts (optional):** a Telegram bot from @BotFather (`TELEGRAM_BOT_TOKEN`). Message the bot once, then find `TELEGRAM_CHAT_ID` in `https://api.telegram.org/bot<token>/getUpdates`.
 
-Offline, with a fake API: `python3 -m unittest -v test_ahwatch`
+Pick the auction houses once (the first one prices the site):
+
+```sh
+pnpm admin houses                   # lists the houses Blizzard knows
+pnpm admin set-houses 110:Alliance  # ID:NAME ...
+```
+
+A database that was seeded with sample data goes back to live mode with `pnpm db:seed --live`; a fresh database starts in live mode.
+
+## Deploy
+
+On the home server, next to an existing Postgres:
+
+1. Create a database and role for the app, for example `create role tinker_forever login password '...'; create database tinker_forever owner tinker_forever;`.
+2. `cp .env.example .env` and set `TF_SECRETS_FILE`. Copy `tinker-forever.env.example` to that path, fill it in (`DATABASE_URL` and the keys above), `chmod 600`.
+3. `./deploy.sh` builds the image and starts `tinker-forever-web` (port 8095, no auth: LAN/tailnet only) and `tinker-forever-worker`. The web server applies migrations on start.
+4. Set the houses: `docker exec tinker-forever-worker node src/scripts/admin.ts set-houses 110:Alliance`.
+
+Logs: `docker logs -f tinker-forever-worker`. The Status page shows when each source last ran and what failed.
