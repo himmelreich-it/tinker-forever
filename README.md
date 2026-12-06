@@ -45,7 +45,7 @@ pnpm admin houses                   # lists the houses Blizzard knows
 pnpm admin set-houses 110:Alliance  # ID:NAME ...
 ```
 
-A database that was seeded with sample data goes back to live mode with `pnpm db:seed --live`; a fresh database starts in live mode.
+A fresh database starts in live mode. After `pnpm db:seed`, `pnpm db:seed --live` drops the sample data (and its sample house) and switches back.
 
 ## Deploy
 
