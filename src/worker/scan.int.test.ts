@@ -1,0 +1,96 @@
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { fakeBlizzard } from '../../test/fake-blizzard.ts';
+import { createTestDb, type TestDb } from '../../test/pg.ts';
+import { replaceRecipes, setSetting } from '../db/catalog.ts';
+import { loadSettings } from '../server/settings.ts';
+import { BlizzardApi } from './blizzard.ts';
+import { scanHouse } from './scan.ts';
+
+const SILK = 4306;
+const SILK_BANDAGE = 6450;
+const JUNK = 999;
+const HOUSE = 110;
+const T0 = Date.UTC(2026, 11, 1, 12);
+const HOUR = 3600_000;
+
+let db: TestDb;
+beforeAll(async () => {
+  db = await createTestDb(inject('templateDb'));
+  await setSetting(db.sql, 'houses', [{ id: HOUSE, name: 'Alliance · EU' }]);
+  await setSetting(db.sql, 'alerts', { enabled: true, min_profit: 100, realert_hours: 6 });
+  await db.sql`update professions set enabled = true where slug = 'first-aid'`;
+  await replaceRecipes(db.sql, 'first-aid', [
+    {
+      id: 7928,
+      name: 'Silk Bandage',
+      itemId: SILK_BANDAGE,
+      skill: { orange: 150, yellow: 180, green: 210, grey: 240 },
+      reagents: [{ itemId: SILK, quantity: 1 }],
+      sources: [{ kind: 'trainer' }],
+    },
+  ]);
+});
+afterAll(() => db?.drop());
+
+describe('scanHouse', () => {
+  it('records snapshots, finds flips, alerts once per new or grown flip, and estimates sales', async () => {
+    const fake = fakeBlizzard();
+    fake.items = {
+      [SILK]: { name: 'Silk Cloth', sell_price: 150, quality: { type: 'COMMON' } },
+      [SILK_BANDAGE]: { name: 'Silk Bandage', sell_price: 400 },
+      [JUNK]: { name: 'Junk Ring', sell_price: 5000 },
+    };
+    const api = new BlizzardApi({ region: 'eu', clientId: 'id', clientSecret: 'secret', fetch: fake.fetch, sleep: async () => {} });
+    const sent: string[] = [];
+    let clock = T0;
+    const deps = { sql: db.sql, api, notify: async (_t: string, body: string) => void sent.push(body), now: () => new Date(clock) };
+
+    const market = (junkQty: number, silkAuctions = [3, 4]) => {
+      fake.auctions = [{ id: 1, item: { id: JUNK }, quantity: junkQty, buyout: 1500 * junkQty, time_left: 'LONG' }];
+      fake.commodities = [
+        { id: 3, item: { id: SILK }, quantity: 20, unit_price: 99, time_left: 'VERY_LONG' },
+        { id: 4, item: { id: SILK }, quantity: 100, unit_price: 500, time_left: 'VERY_LONG' },
+      ].filter((a) => silkAuctions.includes(a.id));
+    };
+
+    market(2);
+    const first = await scanHouse(deps, await loadSettings(db.sql), HOUSE);
+    clock += HOUR;
+    await scanHouse(deps, await loadSettings(db.sql), HOUSE); // same flips: no new alert
+    clock += HOUR;
+    market(4, [4]); // junk flip doubled; the cheap silk sold out
+    const third = await scanHouse(deps, await loadSettings(db.sql), HOUSE);
+
+    expect(first.flips.map((f) => [f.kind, f.name])).toEqual([
+      ['direct', 'Junk Ring'],
+      ['craft', 'Silk Bandage'],
+      ['direct', 'Silk Cloth'],
+    ]);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toContain('Silk Bandage');
+    expect(sent[1]).toContain('Junk Ring');
+    expect(sent[1]).not.toContain('Silk Bandage');
+    expect(third.flips.map((f) => f.name)).toEqual(['Junk Ring']);
+
+    const snapshots = await db.sql<{ sales_window_s: number | null }[]>`
+      select sales_window_s from ah_snapshots where house = ${HOUSE} order by fetched_at`;
+    expect(snapshots.map((s) => s.sales_window_s)).toEqual([null, 3600, 3600]);
+    const silkPrices = await db.sql<{ min_price: number }[]>`
+      select p.min_price from ah_item_prices p join ah_snapshots s on s.id = p.snapshot_id
+      where p.item_id = ${SILK} order by s.fetched_at`;
+    expect(silkPrices.map((p) => p.min_price)).toEqual([99, 99, 500]);
+    const [sold] = await db.sql<{ sold_qty: number }[]>`select sold_qty from ah_sales_est where item_id = ${SILK}`;
+    expect(sold?.sold_qty).toBe(20);
+
+    // Items are looked up once, then cached.
+    expect(fake.calls.filter((c) => c.startsWith('/data/wow/item/'))).toHaveLength(3);
+    const [silk] = await db.sql`select name, quality, vendor_sell, vendor_sell_source from items where id = ${SILK}`;
+    expect(silk).toEqual({ name: 'Silk Cloth', quality: 1, vendor_sell: 150, vendor_sell_source: 'blizzard' });
+  });
+
+  it('fails loudly when a house returns no listings', async () => {
+    const fake = fakeBlizzard();
+    const api = new BlizzardApi({ region: 'eu', clientId: 'id', clientSecret: 'secret', fetch: fake.fetch });
+    await expect(scanHouse({ sql: db.sql, api, notify: async () => {} }, await loadSettings(db.sql), 4242)).rejects.toThrow(/no listings/);
+  });
+});

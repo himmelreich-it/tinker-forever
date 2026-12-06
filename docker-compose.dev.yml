@@ -1,0 +1,24 @@
+# Local development and test database. Not used in production (see docker-compose.yml).
+# Start with `pnpm db:up`. Only reachable from this machine.
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: tinker-forever-dev-db
+    environment:
+      POSTGRES_USER: tf
+      POSTGRES_PASSWORD: tf
+      POSTGRES_DB: tinker_forever
+      TZ: UTC
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - tf-dev-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tf -d tinker_forever"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  tf-dev-db:
