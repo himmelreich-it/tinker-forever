@@ -18,3 +18,8 @@ it('returns copper amounts as numbers', async () => {
   const [row] = await db.sql<{ v: number }[]>`select 12345678901::bigint as v`;
   expect(row?.v).toBe(12_345_678_901);
 });
+
+it('starts a fresh database on EU Alliance house 110', async () => {
+  const [row] = await db.sql<{ value: unknown }[]>`select value from settings where key = 'houses'`;
+  expect(row?.value).toEqual([{ id: 110, name: 'Alliance' }]);
+});

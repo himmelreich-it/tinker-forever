@@ -13,6 +13,8 @@ import type { Db } from './client.ts';
 import { insertAggregatedSnapshot } from './market-write.ts';
 
 export const SAMPLE_HOUSE = { id: 1, name: 'Alliance' };
+/** The live default, as set by migrations/004_default_house.sql. */
+export const DEFAULT_HOUSE = { id: 110, name: 'Alliance' };
 const HOURS = 7 * 24;
 
 // [id, name, AH price, sold per day, listed, vendor sell]
@@ -462,7 +464,7 @@ export async function leaveSampleMode(sql: Db): Promise<boolean> {
   await clearData(sql);
   // The built-in First Aid recipes went with the sample data; put them back.
   await sql.unsafe(await readFile(join(import.meta.dirname, '..', '..', 'migrations', '002_first_aid_recipes.sql'), 'utf8'));
-  await setSetting(sql, 'houses', []);
+  await setSetting(sql, 'houses', [DEFAULT_HOUSE]);
   await setSetting(sql, 'data_mode', 'live');
   return true;
 }

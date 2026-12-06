@@ -128,7 +128,7 @@ describe('stale data', () => {
 });
 
 describe('leaving sample mode', () => {
-  it('drops the sample data and the sample house, keeps the built-in First Aid recipes, and leaves live data alone', async () => {
+  it('drops the sample data, puts back the default house 110, keeps the built-in First Aid recipes, and leaves live data alone', async () => {
     const { leaveSampleMode } = await import('../db/sample-data.ts');
     expect(await leaveSampleMode(db.sql)).toBe(true);
     const [counts] = await db.sql`
@@ -139,7 +139,7 @@ describe('leaving sample mode', () => {
     expect(counts).toEqual({ snapshots: 0, alchemy: 0, first_aid: 10, first_aid_sources: 10 });
     const status = (await app.inject('/api/status')).json<StatusResponse>();
     expect(status.data.mode).toBe('live');
-    expect(status.houses).toEqual([]);
+    expect(status.houses).toEqual([{ id: 110, name: 'Alliance' }]);
     expect(await leaveSampleMode(db.sql)).toBe(false);
   });
 });

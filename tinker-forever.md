@@ -107,6 +107,7 @@ Two containers from one image, so a slow or failing fetch never holds up the web
 - **ForeverDB response format:** the docs describe the profession, recipe and gathering responses in prose only. The mapping in `src/worker/foreverdb/mapping.ts` is a best reading of that prose; check it against the first real responses (kept in the `upstream_raw` table).
 - **Herbs and items:** whether ForeverDB's gathering data links herbs to their item. Check in the first real response.
 - **Deposit:** whether the 1 copper minimum is live. Check in game.
+- **Which Alliance house:** the Normal ruleset has five Alliance houses (110, 111, 112, 119, 123) and the API doesn't say which is whose. The site uses 110 for now. To settle it: list an item at an odd price in game and find it in the API data.
 
 ## Decided
 

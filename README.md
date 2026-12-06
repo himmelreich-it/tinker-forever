@@ -38,7 +38,7 @@ pnpm dev          # http://localhost:5173
 - **Recipes and gathering:** a ForeverDB API key (`FOREVERDB_API_KEY`), a paid subscription from https://foreverdb.net/developers. Without it the recipe side stays empty or on sample data.
 - **Alerts (optional):** a Telegram bot from @BotFather (`TELEGRAM_BOT_TOKEN`). Message the bot once, then find `TELEGRAM_CHAT_ID` in `https://api.telegram.org/bot<token>/getUpdates`.
 
-Pick the auction houses once (the first one prices the site):
+The site starts with EU Alliance house 110. Which of the five Alliance houses is ours is still to be checked; to change it (the first house prices the site):
 
 ```sh
 pnpm admin houses                   # lists the houses Blizzard knows
@@ -54,6 +54,6 @@ On the home server, next to an existing Postgres:
 1. Create a database and role for the app, for example `create role tinker_forever login password '...'; create database tinker_forever owner tinker_forever;`.
 2. `cp .env.example .env` and set `TF_SECRETS_FILE`. Copy `tinker-forever.env.example` to that path, fill it in (`DATABASE_URL` and the keys above), `chmod 600`.
 3. `./deploy.sh` builds the image and starts `tinker-forever-web` (port 8095, no auth: LAN/tailnet only) and `tinker-forever-worker`. The web server applies migrations on start.
-4. Set the houses: `docker exec tinker-forever-worker node src/scripts/admin.ts set-houses 110:Alliance`.
+4. The house defaults to 110; to change it: `docker exec tinker-forever-worker node src/scripts/admin.ts set-houses ID:NAME`.
 
 Logs: `docker logs -f tinker-forever-worker`. The Status page shows when each source last ran and what failed.
