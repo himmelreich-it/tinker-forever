@@ -110,6 +110,11 @@ export function ago(ms: number): string {
   return `${Math.round(h / 24)} days ago`;
 }
 
+/** "~12" per day, or "?" when there's no estimate yet. */
+export function approxPerDay(n: number | null): string {
+  return n === null ? '?' : `~${perDay(n)}`;
+}
+
 export function perDay(n: number | null): string {
   if (n === null) return '?';
   if (n > 0 && n < 1) return '<1';
@@ -160,5 +165,18 @@ export function SnapshotLine({ data, prefix }: { data: DataInfo; prefix: string 
     <div className="muted kicker">
       {prefix} · AH snapshot <Ago iso={data.snapshotAt} /> · AH cut {data.ahCutPct}%
     </div>
+  );
+}
+
+/**
+ * A wide table's horizontal scroll box. It is focusable so keyboard users can
+ * scroll it too (WCAG 2.1.1); axe flags it otherwise on narrow screens.
+ */
+export function ScrollBox({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region has to be reachable by keyboard
+    <section className="scroll" aria-label={label} tabIndex={0}>
+      {children}
+    </section>
   );
 }

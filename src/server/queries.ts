@@ -1,18 +1,15 @@
 import type { Db } from '../db/client.ts';
 import { buildRecipeRow, type ItemInfo, type RecipeInput } from '../domain/recipes.ts';
-import type { DataInfo, Profession, ProfessionKind, RecipeRow, RecipeSource, ValueSource } from '../shared/api.ts';
+import type { DataInfo, Profession, RecipeRow, RecipeSource, ValueSource } from '../shared/api.ts';
 import { loadMarket, type Market } from './market.ts';
 import { loadSettings, mainHouse, type Settings } from './settings.ts';
 
 export async function listProfessions(sql: Db): Promise<Profession[]> {
-  const rows = await sql<{ slug: string; name: string; kind: ProfessionKind; enabled: boolean; partners: string[] }[]>`
+  return sql<Profession[]>`
     select p.slug, p.name, p.kind, p.enabled,
-      coalesce(array(
-        select case when pp.gathering = p.slug then pp.crafting else pp.gathering end
-        from profession_pairings pp where p.slug in (pp.gathering, pp.crafting)
-        order by 1), '{}') as partners
+      array(select pp.crafting from profession_pairings pp where pp.gathering = p.slug order by 1) as feeds,
+      array(select pp.gathering from profession_pairings pp where pp.crafting = p.slug order by 1) as "fedBy"
     from professions p order by p.sort`;
-  return rows.map((r) => ({ ...r }));
 }
 
 export function dataInfo(settings: Settings, market: Market): DataInfo {

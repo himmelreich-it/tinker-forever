@@ -4,7 +4,20 @@ import type { RecipeRow, RecipesResponse } from '../../../src/shared/api.ts';
 import { useApi } from '../api.ts';
 import { useProfessions } from '../Layout.tsx';
 import { useSkill } from '../skill.ts';
-import { ClassicTag, DataBanner, Failed, Icon, Loading, Money, perDay, SkillBar, SnapshotLine, soldColour } from '../ui.tsx';
+import {
+  approxPerDay,
+  ClassicTag,
+  DataBanner,
+  Failed,
+  Icon,
+  Loading,
+  Money,
+  perDay,
+  ScrollBox,
+  SkillBar,
+  SnapshotLine,
+  soldColour,
+} from '../ui.tsx';
 import {
   filterRecipes,
   LEARN_LABEL,
@@ -66,7 +79,7 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
     () => sortRecipes(filterRecipes(body.rows, { query, skill, source, onlyLearnable, onlySelling }), sort.key, sort.dir),
     [body.rows, query, skill, source, onlyLearnable, onlySelling, sort],
   );
-  const partner = body.profession.partners[0];
+  const partner = body.profession.fedBy[0];
 
   const sorter = (key: SortKey, first: 1 | -1) => () => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : first }));
   const ariaSort = (key: SortKey) => (sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined);
@@ -174,7 +187,7 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
             {rows.length} recipes
           </div>
         </div>
-        <div className="scroll">
+        <ScrollBox label="Recipes table">
           <table className="t sticky-first">
             <thead>
               <tr>
@@ -221,7 +234,7 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
             </tbody>
           </table>
           {rows.length === 0 ? <p className="empty muted">No recipes match these filters.</p> : null}
-        </div>
+        </ScrollBox>
         <div className="legend muted">
           <span>
             <ClassicTag /> Classic-derived value, not yet confirmed in Forever
@@ -285,7 +298,7 @@ function RecipeLine({ r, skill }: { r: RecipeRow; skill: number }) {
       <td className="num">
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
           <span style={{ fontWeight: 700, color: soldColour(r.soldPerDay), fontVariantNumeric: 'tabular-nums' }}>
-            ~{perDay(r.soldPerDay)}
+            {approxPerDay(r.soldPerDay)}
           </span>
           <span className="muted" style={{ fontSize: 12 }}>
             {r.listed ?? '?'} listed

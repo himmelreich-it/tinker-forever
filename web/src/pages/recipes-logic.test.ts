@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecipeRow } from '../../../src/shared/api.ts';
-import { filterRecipes, type RecipeFilters, sortRecipes, stateText, summarize } from './recipes-logic.ts';
+import { filterRecipes, makeNow, nextStep, opensSoon, type RecipeFilters, sortRecipes, stateText, summarize } from './recipes-logic.ts';
 
 function row(
   name: string,
@@ -86,5 +86,18 @@ describe('stateText', () => {
       'Green · rare skill-ups',
       'Grey · no skill-ups',
     ]);
+  });
+});
+
+describe('skill planning', () => {
+  it('lists what to make now: learnable, profitable, still giving skill-ups', () => {
+    // At 100: Minor Healing is grey (1+70), Swiftness green, Wisdom loses gold.
+    expect(makeNow(rows, 100).map((r) => r.name)).toEqual(['Swiftness']);
+  });
+  it('lists what opens in the next 40 points, and picks the best of it', () => {
+    expect(opensSoon(rows, 70).map((r) => r.name)).toEqual(['Wisdom', 'Swim', 'Healing']);
+    expect(nextStep(rows, 70)?.name).toBe('Healing');
+    expect(nextStep(rows, 105)?.name).toBe('Healing');
+    expect(nextStep(rows, 110)).toBeNull();
   });
 });

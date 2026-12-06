@@ -81,3 +81,32 @@ export const LEARN_LABEL: Record<string, [string, string]> = {
   quest: ['Quest · hard', '#ff9a62'],
   drop: ['Drop · hard', '#ff9a62'],
 };
+
+/** How far ahead "opens soon" looks, in skill points. */
+export const SOON_POINTS = 40;
+
+/** Learnable, profitable recipes that still give skill-ups, best profit first. */
+export function makeNow(rows: RecipeRow[], skill: number, limit = 5): RecipeRow[] {
+  return rows
+    .filter((r) => skill >= r.skill.orange && (r.profitAh ?? 0) > 0 && skillColour(r.skill, skill) !== 'grey')
+    .sort((a, b) => (b.profitAh ?? 0) - (a.profitAh ?? 0))
+    .slice(0, limit);
+}
+
+/** Recipes that become learnable within the next SOON_POINTS points. */
+export function opensSoon(rows: RecipeRow[], skill: number): RecipeRow[] {
+  return rows
+    .filter((r) => r.skill.orange > skill && r.skill.orange <= skill + SOON_POINTS)
+    .sort((a, b) => a.skill.orange - b.skill.orange);
+}
+
+/**
+ * The step worth aiming for: among what opens soon, the best profit × daily sales;
+ * failing that, the next recipe above your skill at all.
+ */
+export function nextStep(rows: RecipeRow[], skill: number): RecipeRow | null {
+  const soon = opensSoon(rows, skill).filter((r) => (r.profitAh ?? 0) > 0 && (r.soldPerDay ?? 0) >= SELLS_PER_DAY);
+  const best = soon.sort((a, b) => (b.profitAh ?? 0) * (b.soldPerDay ?? 0) - (a.profitAh ?? 0) * (a.soldPerDay ?? 0))[0];
+  if (best) return best;
+  return [...rows].filter((r) => r.skill.orange > skill).sort((a, b) => a.skill.orange - b.skill.orange)[0] ?? null;
+}

@@ -576,6 +576,19 @@ table.t {
   font-size: 12px;
 }
 
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1200px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Phone -------------------------------------------------------------------- */
 
 @media (max-width: 900px) {
@@ -610,6 +623,9 @@ table.t {
   }
   .footer-phone {
     display: flex;
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr);
   }
   /* Keep the name column in view while the rest of a wide table scrolls. */
   .t.sticky-first th:first-child,

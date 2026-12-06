@@ -16,7 +16,7 @@
     "db:down": "docker compose -f docker-compose.dev.yml down",
     "db:migrate": "node --env-file-if-exists=.env src/db/migrate-cli.ts",
     "db:seed": "node --env-file-if-exists=.env src/scripts/seed.ts",
-    "lint": "biome check .",
+    "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json && tsc -p web/tsconfig.json",
     "test": "vitest run --project unit",

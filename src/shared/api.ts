@@ -17,8 +17,10 @@ export interface Profession {
   name: string;
   kind: ProfessionKind;
   enabled: boolean;
-  /** Gathering professions that feed this one, or crafting ones it feeds. */
-  partners: string[];
+  /** Professions whose materials this one gathers (Herbalism feeds Alchemy). */
+  feeds: string[];
+  /** Professions that gather this one's materials (Alchemy is fed by Herbalism). */
+  fedBy: string[];
 }
 
 export interface SkillRange {

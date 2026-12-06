@@ -27,7 +27,7 @@ export async function gathering(sql: Db, profession: Profession, now: Date) {
 
   // Recipes of the crafting professions this one feeds, to value each herb as a material.
   const recipes: (RecipeRow & { profession: string })[] = [];
-  for (const partner of profession.partners) {
+  for (const partner of profession.feeds) {
     const { rows } = await recipeRows(sql, partner, now);
     recipes.push(...rows.map((r) => ({ ...r, profession: partner })));
   }
@@ -180,8 +180,8 @@ export async function flips(sql: Db, now: Date): Promise<{ settings: Settings; m
 }
 
 export async function sourceStatus(sql: Db, settings: Settings, professions: Profession[]): Promise<SourceStatus[]> {
-  const latest = await sql<{ job: string; started_at: Date; ok: boolean | null; message: string | null }[]>`
-    select distinct on (job) job, started_at, ok, message from job_runs order by job, started_at desc`;
+  const latest = await sql<{ job: string; at: Date; ok: boolean | null; message: string | null }[]>`
+    select distinct on (job) job, coalesce(finished_at, started_at) as at, ok, message from job_runs order by job, started_at desc`;
   const byJob = new Map(latest.map((r) => [r.job, r]));
   const expected: [string, string][] = [
     ...settings.houses.map((h): [string, string] => [`ah:${h.id}`, `Blizzard AH · ${h.name}`]),
@@ -198,7 +198,7 @@ export async function sourceStatus(sql: Db, settings: Settings, professions: Pro
     return {
       job,
       label: labels.get(job) ?? job,
-      lastRun: run?.started_at.toISOString() ?? null,
+      lastRun: run?.at.toISOString() ?? null,
       ok: run?.ok ?? null,
       message: run?.message ?? null,
     };

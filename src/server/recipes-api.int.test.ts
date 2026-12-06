@@ -71,7 +71,7 @@ describe('GET /api/professions/:slug/recipes', () => {
     const res = await app.inject('/api/professions/alchemy/recipes');
     expect(res.statusCode).toBe(200);
     const body = res.json<RecipesResponse>();
-    expect(body.profession).toMatchObject({ slug: 'alchemy', kind: 'crafting', partners: ['herbalism'] });
+    expect(body.profession).toMatchObject({ slug: 'alchemy', kind: 'crafting', feeds: [], fedBy: ['herbalism'] });
     expect(body.data).toEqual({
       mode: 'live',
       region: 'eu',
@@ -115,9 +115,9 @@ describe('GET /api/professions/:slug/recipes', () => {
 
 describe('GET /api/professions', () => {
   it('lists all professions with their pairings', async () => {
-    const body = (await app.inject('/api/professions')).json<{ professions: { slug: string; enabled: boolean; partners: string[] }[] }>();
+    const body = (await app.inject('/api/professions')).json<{ professions: { slug: string; enabled: boolean; feeds: string[] }[] }>();
     expect(body.professions).toHaveLength(12);
-    expect(body.professions.find((p) => p.slug === 'mining')?.partners).toEqual(['blacksmithing', 'engineering']);
+    expect(body.professions.find((p) => p.slug === 'mining')?.feeds).toEqual(['blacksmithing', 'engineering']);
     expect(body.professions.filter((p) => p.enabled).map((p) => p.slug)).toEqual(['alchemy', 'herbalism']);
   });
 });
