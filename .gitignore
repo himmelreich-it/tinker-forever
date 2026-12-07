@@ -1,7 +1,11 @@
 *.env
 !*.env.example
-config.toml
-items.json
-state.json
-history.db*
-__pycache__/
+.env
+CLAUDE.local.md
+node_modules/
+dist/
+test-results/
+playwright-report/
+blob-report/
+.vite/
+*.tsbuildinfo

@@ -1,0 +1,68 @@
+import { expect, expectAccessible, expectNoSidewaysScroll, screenshot, test } from './fixtures.ts';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('tf.skill.alchemy')) localStorage.setItem('tf.skill.alchemy', '140');
+  });
+});
+
+test('the start page is the recipe overview of the first crafting profession', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/recipes\/alchemy$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Alchemy' })).toBeVisible();
+  await expect(page.getByText('AH snapshot 12 min ago · AH cut 5%')).toBeVisible();
+  await expect(page.getByRole('note')).toContainText('Sample data');
+  await expect(page.getByRole('link', { name: /ForeverDB\.net/ }).first()).toHaveAttribute('href', 'https://foreverdb.net');
+});
+
+test('recipes are priced, sorted by AH profit, and say how they are learned', async ({ page }) => {
+  await page.goto('/recipes/alchemy');
+  const rows = page.locator('tbody tr');
+  await expect(rows).toHaveCount(15);
+  await expect(rows.first()).toContainText('Elixir of Agility');
+  await expect(rows.first()).toContainText('Learnable at 185');
+  await expect(rows.first()).toContainText('missing'); // no vendor price known
+  await expect(rows.first()).toContainText('Quest · hard');
+
+  const healing = rows.filter({ has: page.locator('td:first-child').getByText('Minor Healing Potion', { exact: true }) });
+  await expect(healing).toHaveCount(1);
+  await expect(healing).toContainText('Peacebloom, Silverleaf, Empty Vial');
+  await expect(healing.locator('td').nth(3)).toContainText('14s 80c');
+  await expect(healing).toContainText('Grey · no skill-ups');
+
+  await expect(page.getByText('Profitable up to skill 140')).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await screenshot(page, 'recipes');
+  await expectAccessible(page);
+});
+
+test('filters, search, sorting and your skill narrow the list', async ({ page }) => {
+  await page.goto('/recipes/alchemy');
+  const rows = page.locator('tbody tr');
+  await expect(rows).toHaveCount(15);
+
+  await page.getByRole('button', { name: 'Vendor', exact: true }).click();
+  await expect(rows).toHaveCount(2);
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+
+  await page.getByRole('searchbox', { name: 'Search recipes' }).fill('kingsblood');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Greater Healing Potion');
+  await page.getByRole('searchbox', { name: 'Search recipes' }).fill('');
+
+  await page.getByRole('button', { name: /Sold \/ day/ }).click();
+  await expect(rows.first()).toContainText('Minor Healing Potion');
+
+  await page.getByRole('button', { name: 'Hide above skill' }).click();
+  await page.getByLabel('Skill up to').fill('50');
+  await expect(page.getByText('Profitable up to skill 50')).toBeVisible();
+  // Mana Well's learn skill is unknown: it stays in the list rather than being guessed away.
+  await expect(rows).toHaveCount(7);
+  await expect(page.getByText('7 recipes', { exact: true })).toBeVisible();
+  const manaWell = rows.filter({ has: page.locator('td:first-child').getByText('Mana Well', { exact: true }) });
+  await expect(manaWell.locator('td').nth(1)).toContainText('? · 50 · 70 · 90');
+
+  // Your skill is remembered in this browser.
+  await page.reload();
+  await expect(page.getByLabel('Skill up to')).toHaveValue('50');
+});

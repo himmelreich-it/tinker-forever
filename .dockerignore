@@ -1,0 +1,16 @@
+.git
+.env
+*.env
+!*.env.example
+node_modules
+dist
+test-results
+playwright-report
+blob-report
+design
+designs
+docs
+e2e
+test
+CLAUDE*.md
+**/*.test.ts

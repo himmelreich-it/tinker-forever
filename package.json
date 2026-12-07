@@ -1,0 +1,55 @@
+{
+  "name": "tinker-forever",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WoW: Forever profession profit planner: recipes, skill levels, gathering, materials, vendor flips.",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "node src/scripts/dev.ts",
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env src/server/main.ts",
+    "worker": "node --env-file-if-exists=.env src/worker/main.ts",
+    "db:up": "docker compose -f docker-compose.dev.yml up -d --wait",
+    "db:down": "docker compose -f docker-compose.dev.yml down",
+    "db:migrate": "node --env-file-if-exists=.env src/db/migrate-cli.ts",
+    "db:seed": "node --env-file-if-exists=.env src/scripts/seed.ts",
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome check --write .",
+    "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json && tsc -p web/tsconfig.json",
+    "test": "vitest run --project unit",
+    "test:int": "vitest run --project integration",
+    "test:e2e": "playwright test",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "verify": "pnpm check && pnpm test:int && pnpm build && pnpm test:e2e",
+    "db:reset": "node --env-file-if-exists=.env src/db/reset-cli.ts",
+    "design:shots": "node e2e/design-shots.ts",
+    "admin": "node --env-file-if-exists=.env src/scripts/admin.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.8",
+    "postgres": "^4.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "^2.6.10",
+    "@fontsource/alegreya-sans": "^5.3.0",
+    "@fontsource/cinzel": "^5.3.0",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@12.26.0"
+}

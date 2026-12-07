@@ -1,0 +1,54 @@
+import type { TransactionSql } from 'postgres';
+import type { Db } from './client.ts';
+
+export type Tx = TransactionSql;
+
+export interface AggregatedSnapshot {
+  house: number;
+  fetchedAt: Date;
+  /** Seconds since the previous snapshot when sales were estimated; null for none. */
+  salesWindowS: number | null;
+  prices: { itemId: number; minPrice: number; p10Price?: number; quantity: number; auctions?: number }[];
+  sales?: { itemId: number; soldQty: number; expiredQty?: number }[];
+  bytes?: number | null;
+}
+
+/**
+ * Store one snapshot's per-item aggregates. The worker gets these from real
+ * auctions; tests and the sample seed write them directly.
+ */
+export async function writeAggregatedSnapshot(sql: Db, s: AggregatedSnapshot): Promise<number> {
+  return sql.begin((tx) => insertAggregatedSnapshot(tx, s));
+}
+
+/** Same as writeAggregatedSnapshot, inside a transaction the caller holds. */
+export async function insertAggregatedSnapshot(tx: Tx, s: AggregatedSnapshot): Promise<number> {
+  const [snap] = await tx<{ id: number }[]>`
+    insert into ah_snapshots (house, fetched_at, n_auctions, n_items, bytes, sales_window_s)
+    values (${s.house}, ${s.fetchedAt}::timestamptz, ${s.prices.reduce((n, p) => n + (p.auctions ?? 1), 0)},
+      ${s.prices.length}, ${s.bytes ?? null}, ${s.salesWindowS})
+    returning id`;
+  const id = snap?.id;
+  if (id === undefined) throw new Error('snapshot insert returned no id');
+  const prices = s.prices.map((p) => ({
+    snapshot_id: id,
+    item_id: p.itemId,
+    min_price: p.minPrice,
+    p10_price: p.p10Price ?? p.minPrice,
+    quantity: p.quantity,
+    n_auctions: p.auctions ?? 1,
+  }));
+  for (let i = 0; i < prices.length; i += 1000) {
+    await tx`insert into ah_item_prices ${tx(prices.slice(i, i + 1000))}`;
+  }
+  const sales = (s.sales ?? []).map((e) => ({
+    snapshot_id: id,
+    item_id: e.itemId,
+    sold_qty: e.soldQty,
+    expired_qty: e.expiredQty ?? 0,
+  }));
+  for (let i = 0; i < sales.length; i += 1000) {
+    await tx`insert into ah_sales_est ${tx(sales.slice(i, i + 1000))}`;
+  }
+  return id;
+}

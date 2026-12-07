@@ -1,0 +1,642 @@
+/* Ported from the mockups in design/. Colours and type follow them; layout adds a phone breakpoint. */
+
+:root {
+  --bg: #0d0906;
+  --side: #120c07;
+  --panel: #18110a;
+  --panel-head: #140d07;
+  --line: #2c2113;
+  --line-strong: #3c2c14;
+  --frame: #6b5124;
+  --text: #e8dcc0;
+  --muted: #a8977a;
+  --title: #ffd75e;
+  --gold: #d9b65e;
+  --link: #f0c75e;
+  --link-hover: #ffe08a;
+  --pos: #6fe05a;
+  --neg: #ff7a6b;
+  --warn: #e7a64a;
+  --orange: #ff8040;
+  --orange-text: #ff9a62;
+  --yellow: #f2e43a;
+  --green: #40bf40;
+  --green-text: #5fd35f;
+  --grey: #6d6d6d;
+  --grey-text: #9a9a9a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Alegreya Sans", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+a {
+  color: var(--link);
+}
+a:hover {
+  color: var(--link-hover);
+}
+
+:focus-visible {
+  outline: 2px solid #d4a843;
+  outline-offset: 2px;
+}
+
+.cz {
+  font-family: "Cinzel", Georgia, serif;
+  letter-spacing: 0.02em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Layout ------------------------------------------------------------------ */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  align-items: stretch;
+}
+
+.side {
+  flex: 0 0 248px;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  background: var(--side);
+  border-right: 1px solid var(--line-strong);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px;
+  text-decoration: none;
+}
+.brand-name {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--title);
+  line-height: 1.1;
+}
+.brand-sub {
+  font-size: 12px;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 4px;
+  color: #cdbd99;
+  text-decoration: none;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.nav a:hover {
+  background: #241a0f;
+  color: var(--link-hover);
+}
+.nav a.active {
+  background: #2b1f10;
+  color: var(--title);
+  box-shadow: inset 0 0 0 1px #8a6a2c;
+}
+
+.side-foot {
+  margin-top: auto;
+  padding: 0 6px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.side-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 28px 32px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.page-head .kicker {
+  font-size: 13px;
+}
+h1 {
+  margin: 0;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--title);
+  letter-spacing: 0.02em;
+}
+h2.h {
+  margin: 0 0 6px;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 18px;
+  color: var(--title);
+}
+
+.ic {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.banner {
+  border: 1px solid var(--warn);
+  color: #f3c68a;
+  background: #24170a;
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.error {
+  border-color: var(--neg);
+  color: #ffb3a8;
+}
+
+/* Panels and controls ------------------------------------------------------ */
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--frame);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px #000,
+    0 0 0 1px #000,
+    0 6px 18px rgba(0, 0, 0, 0.5);
+  position: relative;
+}
+.panel::before,
+.panel::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: #c9a24a;
+  transform: rotate(45deg);
+  top: -4px;
+  border: 1px solid #000;
+}
+.panel::before {
+  left: 12px;
+}
+.panel::after {
+  right: 12px;
+}
+.pad {
+  padding: 18px 20px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+.card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.card-label {
+  font-size: 12px;
+}
+.card-value {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.btn {
+  font: inherit;
+  font-size: 14px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 4px;
+  border: 1px solid #7a5c26;
+  background: #2a1d0e;
+  color: #ead9b0;
+  cursor: pointer;
+}
+.btn:hover {
+  border-color: #c9a24a;
+  color: var(--link-hover);
+}
+.btn[aria-pressed="true"] {
+  background: #5a1a12;
+  border-color: #d4a843;
+  color: #ffe9a8;
+}
+
+.in {
+  font: inherit;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid var(--frame);
+  background: #0b0704;
+  color: #f2e6c9;
+}
+.in::placeholder {
+  color: #8f7f63;
+}
+input[type="range"] {
+  accent-color: #d4a843;
+  width: 100%;
+  min-height: 32px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+fieldset.group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.sw {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 13px;
+  border: 1px solid #7a5c26;
+  background: #0b0704;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+}
+.sw span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #7a6a52;
+  transition: left 0.15s;
+}
+.sw[aria-checked="true"] {
+  background: #3a5a1e;
+  border-color: #6fbf4a;
+}
+.sw[aria-checked="true"] span {
+  left: 23px;
+  background: #d8f5c8;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid;
+  white-space: nowrap;
+}
+.tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 2px;
+  border: 1px solid #8c7a5a;
+  color: #bfae8a;
+  margin-left: 4px;
+  vertical-align: 1px;
+}
+
+/* Money -------------------------------------------------------------------- */
+
+.money {
+  display: inline-flex;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.money.pos {
+  color: var(--pos);
+}
+.money.neg {
+  color: var(--neg);
+}
+.coin::after {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-left: 2px;
+  vertical-align: 0;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+}
+.coin.g::after {
+  background: #e8b923;
+}
+.coin.s::after {
+  background: #c9ccd1;
+}
+.coin.c::after {
+  background: #b8693a;
+}
+
+/* Tables ------------------------------------------------------------------- */
+
+/* position: relative keeps the absolutely placed .sr-only text inside the
+   scroll box; without it that text widens the page past the viewport. */
+.scroll {
+  overflow-x: auto;
+  position: relative;
+}
+table.t {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.t th {
+  font-family: "Cinzel", serif;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--gold);
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--frame);
+  white-space: nowrap;
+  background: var(--panel-head);
+}
+.t td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.t tr:hover td {
+  background: #1f160c;
+}
+.t tr.sel td {
+  background: #2b1f10;
+}
+.t th button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 28px;
+}
+.t th button:hover {
+  color: var(--link-hover);
+}
+.num {
+  text-align: right;
+}
+.t th.num {
+  text-align: right;
+}
+.t tr.dim td {
+  color: #b9a888;
+}
+.t tr.dim .q {
+  filter: saturate(0.55) brightness(0.85);
+}
+
+.icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  border: 2px solid;
+  display: grid;
+  place-items: center;
+  background: #0b0704;
+  flex: none;
+}
+.q0 {
+  color: #b3b3b3;
+  border-color: #6d6d6d;
+}
+.q1 {
+  color: #ffffff;
+  border-color: #9d9d9d;
+}
+.q2 {
+  color: #3ce12a;
+  border-color: #1eb800;
+}
+.q3 {
+  color: #4ea6ff;
+  border-color: #2b7fd6;
+}
+.q4 {
+  color: #c77dff;
+  border-color: #a335ee;
+}
+
+.skillbar {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid #000;
+}
+.sk-o {
+  color: var(--orange-text);
+}
+.sk-y {
+  color: var(--yellow);
+}
+.sk-g {
+  color: var(--green-text);
+}
+.sk-x {
+  color: var(--grey-text);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 12px 18px;
+  font-size: 12px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid #000;
+  flex: none;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.line:last-child {
+  border-bottom: 0;
+}
+.meter {
+  height: 14px;
+  border-radius: 3px;
+  background: #0b0704;
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+}
+.meter > div {
+  height: 100%;
+}
+
+.empty {
+  padding: 28px;
+  text-align: center;
+}
+
+.footer-phone {
+  display: none;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1200px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phone -------------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .app {
+    flex-direction: column;
+  }
+  .side {
+    flex: none;
+    padding: 14px 12px 10px;
+    gap: 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 4px;
+    padding-bottom: 4px;
+  }
+  .nav a {
+    min-height: 40px;
+    padding: 0 10px;
+  }
+  .side-foot {
+    display: none;
+  }
+  main {
+    padding: 18px 14px 32px;
+  }
+  h1 {
+    font-size: 28px;
+  }
+  .footer-phone {
+    display: flex;
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Keep the name column in view while the rest of a wide table scrolls. */
+  .t.sticky-first th:first-child,
+  .t.sticky-first td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--panel);
+    box-shadow: 1px 0 0 var(--line-strong);
+  }
+  .t.sticky-first th:first-child {
+    background: var(--panel-head);
+  }
+}
