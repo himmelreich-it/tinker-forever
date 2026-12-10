@@ -14,7 +14,7 @@ export interface FakeBlizzard {
   calls: string[];
   auctions: FakeAuction[];
   commodities: FakeAuction[];
-  items: Record<number, { name: string; sell_price: number; quality?: { type: string } }>;
+  items: Record<number, { name: string; sell_price?: number; quality?: { type: string } }>;
 }
 
 export function fakeBlizzard(): FakeBlizzard {

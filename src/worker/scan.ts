@@ -3,7 +3,7 @@ import type { Settings } from '../server/settings.ts';
 import { normalizeAuctions, orderBook } from './auctions.ts';
 import type { BlizzardApi } from './blizzard.ts';
 import { type AlertState, alertText, craftFlips, directFlips, type Flip, type FlipItem, type FlipRecipe, selectNew } from './flips.ts';
-import { fetchMissingItems } from './items.ts';
+import { checkItems, refreshItems } from './items.ts';
 import { recordSnapshot } from './snapshot.ts';
 import type { Notify } from './telegram.ts';
 
@@ -14,6 +14,8 @@ export interface ScanDeps {
   now?: () => Date;
   /** Item lookups per scan while the item cache warms up. */
   maxNewItems?: number;
+  /** Items per scan whose last check is too old to be looked up again. */
+  maxStaleItems?: number;
 }
 
 export interface ScanResult {
@@ -72,13 +74,26 @@ export async function scanHouse(deps: ScanDeps, settings: Settings, house: numbe
   const book = orderBook(listings);
   const recipes = await loadFlipRecipes(sql);
   const ids = [...new Set([...book.keys(), ...recipes.flatMap((r) => [r.outputId, ...r.reagents.keys()])])];
-  const { left } = await fetchMissingItems(sql, api, ids, deps.maxNewItems ?? 2000);
-  const items = await loadFlipItems(sql, ids);
+  // 500 an hour gets round every item on the AH (about 8,000) within a day.
+  const { checked, left } = await refreshItems(sql, api, ids, {
+    maxNew: deps.maxNewItems ?? 2000,
+    maxStale: deps.maxStaleItems ?? 500,
+  });
 
   const minProfit = settings.alerts.min_profit;
-  const flips = [...craftFlips(book, items, recipes, 1), ...directFlips(book, items, 1)]
-    .filter((f) => f.profit >= minProfit)
-    .sort((a, b) => b.profit - a.profit);
+  const findFlips = (items: Map<number, FlipItem>) =>
+    [...craftFlips(book, items, recipes, 1), ...directFlips(book, items, 1)]
+      .filter((f) => f.profit >= minProfit)
+      .sort((a, b) => b.profit - a.profit);
+  // A cut vendor price turns every listing into a false flip: before reporting
+  // one, ask Blizzard what the vendor pays now.
+  const candidates = new Set(findFlips(await loadFlipItems(sql, ids)).map((f) => f.itemId));
+  await checkItems(
+    sql,
+    api,
+    [...candidates].filter((id) => !checked.has(id)),
+  );
+  const flips = findFlips(await loadFlipItems(sql, ids));
   if (flips.length) {
     await sql`insert into flips ${sql(
       flips.map((f) => ({

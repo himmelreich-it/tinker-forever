@@ -9,6 +9,7 @@ import { scanHouse } from './scan.ts';
 const SILK = 4306;
 const SILK_BANDAGE = 6450;
 const JUNK = 999;
+const RELIC = 998;
 const HOUSE = 110;
 const T0 = Date.UTC(2026, 11, 1, 12);
 const HOUR = 3600_000;
@@ -82,10 +83,27 @@ describe('scanHouse', () => {
     const [sold] = await db.sql<{ sold_qty: number }[]>`select sold_qty from ah_sales_est where item_id = ${SILK}`;
     expect(sold?.sold_qty).toBe(20);
 
-    // Items are looked up once, then cached.
-    expect(fake.calls.filter((c) => c.startsWith('/data/wow/item/'))).toHaveLength(3);
+    // All three once when new, then again only as what a flip sells: three in the second scan, one in the third.
+    expect(fake.calls.filter((c) => c.startsWith('/data/wow/item/'))).toHaveLength(7);
     const [silk] = await db.sql`select name, quality, vendor_sell, vendor_sell_source from items where id = ${SILK}`;
     expect(silk).toEqual({ name: 'Silk Cloth', quality: 1, vendor_sell: 150, vendor_sell_source: 'blizzard' });
+  });
+
+  it('drops a flip whose vendor price was cut since it was last looked up', async () => {
+    const fake = fakeBlizzard();
+    fake.items = { [RELIC]: { name: 'Relic', sell_price: 2500 } };
+    fake.auctions = [{ id: 9, item: { id: RELIC }, quantity: 1, buyout: 600, time_left: 'LONG' }];
+    const api = new BlizzardApi({ region: 'eu', clientId: 'id', clientSecret: 'secret', fetch: fake.fetch });
+    const sent: string[] = [];
+    const deps = { sql: db.sql, api, notify: async (_t: string, body: string) => void sent.push(body) };
+    const scan = async () => (await scanHouse(deps, await loadSettings(db.sql), 119)).flips.map((f) => f.name);
+
+    expect(await scan()).toEqual(['Relic']);
+    fake.items[RELIC] = { name: 'Relic', sell_price: 500 };
+    expect(await scan()).toEqual([]);
+    expect(sent).toHaveLength(1);
+    const stored = await db.sql`select s.id from flips f join ah_snapshots s on s.id = f.snapshot_id where f.item_id = ${RELIC}`;
+    expect(stored).toHaveLength(1);
   });
 
   it('fails loudly when a house returns no listings', async () => {
