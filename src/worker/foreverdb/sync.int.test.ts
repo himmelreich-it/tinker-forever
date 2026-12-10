@@ -122,6 +122,11 @@ describe('ForeverDB sync', () => {
     expect(await db.sql`select vendor_sell, vendor_sell_source from items where id = 2447`).toEqual([
       { vendor_sell: null, vendor_sell_source: null },
     ]);
+
+    // It isn't given up on: another week later the price is back.
+    await db.sql`update items set foreverdb_checked_at = now() - interval '8 days' where id = 2447`;
+    fake.priceless.delete(2447);
+    expect(await fillVendorPrices(db.sql, client, 10)).toBe('1 looked up, 1 sell prices filled');
   });
 
   it('waits out a short 429, gives up on a long one, and stops at the daily budget', async () => {
