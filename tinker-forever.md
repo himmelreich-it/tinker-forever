@@ -107,12 +107,11 @@ Two containers from one image, so a slow or failing fetch never holds up the web
 - **Skinning and fishing:** ForeverDB's gathering data for these lists beasts and fishing pools, not nodes; the sync doesn't read it yet.
 - **Vendor buy prices:** reagents a vendor sells (vials, thread) are priced at the AH for now; ForeverDB's vendor lists aren't synced yet.
 - **Deposit:** whether the 1 copper minimum is live. Check in game.
-- **Which Alliance house:** the Normal ruleset has five Alliance houses (110, 111, 112, 119, 123) and the API doesn't say which is whose. The site uses 110 for now. To settle it: list an item at an odd price in game and find it in the API data.
 
 ## Decided
 
 - **Access:** over the tailnet via Tailscale HTTPS serve, not public on the internet.
-- **Houses:** the Alliance AH, EU, to start with.
+- **Houses:** the Alliance AH, EU, to start with: house 111. The API lists five Alliance houses (110, 111, 112, 119, 123) without saying which is whose; a test listing at an odd price showed up only in 111 (December 2026).
 - **Profession pairings:** a hand-maintained list.
 - **AH cut:** a setting, default 5%.
 - **Stack:** TypeScript on Node, Postgres, React; the Python prototype is retired.

@@ -32,5 +32,5 @@ Report with the summary lines of `pnpm verify` and the screenshots you checked.
 ## Running it
 
 - `pnpm db:up && pnpm db:seed && pnpm dev`: sample data (labelled as such in the UI), API on :8095, client with live reload on :5173.
-- Live data: put `BNET_CLIENT_ID` and `BNET_CLIENT_SECRET` in `.env`, run `pnpm db:seed --live` (drops the sample data; the house goes back to 110), then `pnpm worker`.
+- Live data: put `BNET_CLIENT_ID` and `BNET_CLIENT_SECRET` in `.env`, run `pnpm db:seed --live` (drops the sample data; the house goes back to 111), then `pnpm worker`.
 - Deploying is a separate step; host details are in `CLAUDE.local.md`.
