@@ -13,6 +13,7 @@ import type {
   ProfessionsResponse,
   RaceResponse,
   RanksResponse,
+  RecipeResponse,
   RecipesResponse,
   SimulationResponse,
   SimulationSources,
@@ -23,6 +24,7 @@ import { LIMITS } from '../shared/trading.ts';
 import { loadMarket } from './market.ts';
 import { flips, foreverdbUsageToday, gathering, loadRanks, materials, sourceStatus } from './pages.ts';
 import { dataInfo, listProfessions, recipeRows } from './queries.ts';
+import { recipeDetail } from './recipe-detail.ts';
 import { loadSettings, mainHouse } from './settings.ts';
 import {
   addTrade,
@@ -133,6 +135,16 @@ export async function buildApp({
     if (!p) return reply;
     const { rows, settings, market } = await recipeRows(sql, p.slug, now());
     return { data: dataInfo(settings, market), profession: p, rows } satisfies RecipesResponse;
+  });
+
+  app.get<{ Params: { slug: string; id: string } }>('/api/professions/:slug/recipes/:id', async (req, reply) => {
+    const p = await profession(req.params.slug, reply);
+    if (!p) return reply;
+    const id = /^\d{1,9}$/.test(req.params.id) ? Number(req.params.id) : null;
+    const found = id === null ? null : await recipeDetail(sql, p.slug, id, now());
+    if (!found) return reply.code(404).send({ error: `unknown ${p.name} recipe` });
+    const { recipe, ingredients, settings, market } = found;
+    return { data: dataInfo(settings, market), profession: p, recipe, ingredients } satisfies RecipeResponse;
   });
 
   app.get<{ Params: { slug: string } }>('/api/professions/:slug/ranks', async (req, reply) => {

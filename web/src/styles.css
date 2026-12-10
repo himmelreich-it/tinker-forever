@@ -784,3 +784,93 @@ td.item-cell {
     background: var(--panel-head);
   }
 }
+
+/* Recipe links, skill track pins and the recipe page ----------------------- */
+
+.recipe-link {
+  color: inherit;
+  text-decoration: none;
+}
+.recipe-link:hover,
+.recipe-link.underlined {
+  text-decoration: underline;
+}
+.recipe-link.underlined {
+  color: var(--link);
+}
+
+ul.plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pin {
+  position: absolute;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--text);
+  text-decoration: none;
+}
+.pin:hover,
+.pin:focus-visible {
+  color: var(--title);
+  z-index: 1;
+}
+.pin:hover .dot,
+.pin:focus-visible .dot {
+  box-shadow: 0 0 0 2px var(--title);
+}
+.pin-card {
+  position: absolute;
+  z-index: 5;
+  /* Never in the way of the pins under it. */
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #0b0704;
+  border: 1px solid #8a6a2c;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+}
+.pin-card-facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  justify-items: start;
+  gap: 2px 12px;
+  font-size: 13px;
+}
+.pin-card-facts > :nth-child(even) {
+  justify-self: end;
+}
+
+.ingredient {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ingredient:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.ingredient-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ways {
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+.ways > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+}
+.ways dd {
+  margin: 0;
+}

@@ -4,6 +4,7 @@ import type { GatheringResponse, GatherNode } from '../../../src/shared/api.ts';
 import { useApi } from '../api.ts';
 import { useSkill } from '../skill.ts';
 import { approxPerDay, ClassicTag, DataBanner, Failed, Icon, Loading, Money, ScrollBox, SnapshotLine } from '../ui.tsx';
+import { RecipeLink } from './RecipeLink.tsx';
 import { SkillInput } from './SkillInput.tsx';
 
 /** Gathering difficulty: orange for 25 points after the node opens, then yellow, green, grey. */
@@ -107,7 +108,15 @@ export function Gathering() {
                         <Money copper={n.ahNet} />
                       </td>
                       <td className="num">{approxPerDay(n.soldPerDay)}</td>
-                      <td>{n.bestUse?.recipeName ?? <span className="muted">none known</span>}</td>
+                      <td>
+                        {n.bestUse ? (
+                          <RecipeLink profession={n.bestUse.profession} id={n.bestUse.recipeId}>
+                            {n.bestUse.recipeName}
+                          </RecipeLink>
+                        ) : (
+                          <span className="muted">none known</span>
+                        )}
+                      </td>
                       <td className="num">
                         <Money copper={n.bestUse?.perItem ?? null} />
                       </td>

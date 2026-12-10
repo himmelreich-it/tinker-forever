@@ -189,6 +189,7 @@ export async function sourceStatus(sql: Db, settings: Settings, professions: Pro
   const labels = new Map([
     ...expected,
     ['foreverdb', 'ForeverDB · game build'],
+    ['foreverdb:vendors', 'ForeverDB · vendors'],
     ['foreverdb:items', 'Vendor sell prices · ForeverDB for the gaps'],
     ['forever-ah', 'Forever AH cross-check'],
     ['retention', 'History clean-up'],

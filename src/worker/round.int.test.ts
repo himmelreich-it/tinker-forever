@@ -45,6 +45,7 @@ describe('runRound', () => {
       foreverdb: true,
       'foreverdb:alchemy': true,
       'foreverdb:herbalism': true,
+      'foreverdb:vendors': true,
       'foreverdb:items': true,
       retention: true,
     });

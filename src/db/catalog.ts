@@ -118,6 +118,8 @@ export interface GatherNodeRecord {
   itemId: number | null;
   skill: number;
   zones: { zoneId: number | null; zoneName: string; count: number; source: ValueSource }[];
+  /** Items the node also gives now and then. */
+  alsoGives?: number[];
 }
 
 export interface BestZonesRecord {
@@ -145,11 +147,54 @@ export async function replaceGathering(
           insert into gather_zone_counts (node_id, zone_id, zone_name, count, count_source)
           values (${row?.id ?? 0}, ${z.zoneId}, ${z.zoneName}, ${z.count}, ${z.source})`;
       }
+      for (const item of new Set(n.alsoGives)) {
+        await tx`insert into gather_byproducts (node_id, item_id) values (${row?.id ?? 0}, ${item})`;
+      }
     }
     for (const b of bestZones) {
       await tx`
         insert into gather_best_zones (profession, min_skill, max_skill, zones, nodes)
         values (${profession}, ${b.minSkill}, ${b.maxSkill}, ${b.zones}::text[], ${b.nodes}::text[])`;
+    }
+  });
+}
+
+/** One thing a vendor sells. */
+export interface VendorStockRecord {
+  itemId: number;
+  vendorId: number;
+  vendorName: string;
+  zoneName: string | null;
+  /** Null: serves both factions. */
+  faction: Faction | null;
+  price: number | null;
+  stack: number;
+  otherCost: string | null;
+  limitedStock: boolean;
+  source: ValueSource;
+}
+
+/** Rows per insert: Postgres takes at most 65,535 parameters in one statement. */
+const VENDOR_BATCH = 1000;
+
+/** Replace everything known about what vendors sell, in one transaction. */
+export async function replaceVendorStock(sql: Db, stock: VendorStockRecord[]): Promise<void> {
+  const rows = stock.map((s) => ({
+    item_id: s.itemId,
+    vendor_id: s.vendorId,
+    vendor_name: s.vendorName,
+    zone_name: s.zoneName,
+    faction: s.faction,
+    price: s.price,
+    stack: s.stack,
+    other_cost: s.otherCost,
+    limited_stock: s.limitedStock,
+    source: s.source,
+  }));
+  await sql.begin(async (tx) => {
+    await tx`delete from item_vendors`;
+    for (let i = 0; i < rows.length; i += VENDOR_BATCH) {
+      await tx`insert into item_vendors ${tx(rows.slice(i, i + VENDOR_BATCH))} on conflict (item_id, vendor_id) do nothing`;
     }
   });
 }

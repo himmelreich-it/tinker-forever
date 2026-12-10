@@ -19,6 +19,7 @@ import {
   SnapshotLine,
   soldColour,
 } from '../ui.tsx';
+import { RecipeLink } from './RecipeLink.tsx';
 import {
   filterRecipes,
   LEARN_LABEL,
@@ -230,7 +231,7 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
             </thead>
             <tbody>
               {rows.map((r) => (
-                <RecipeLine key={r.id} r={r} skill={skill} />
+                <RecipeLine key={r.id} r={r} skill={skill} profession={body.profession.slug} />
               ))}
             </tbody>
           </table>
@@ -249,7 +250,7 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
   );
 }
 
-function RecipeLine({ r, skill }: { r: RecipeRow; skill: number }) {
+function RecipeLine({ r, skill, profession }: { r: RecipeRow; skill: number; profession: string }) {
   const dim = aboveSkill(r.skill, skill);
   const q = `q${r.quality ?? 1}`;
   const learn = r.learn ? LEARN_LABEL[r.learn.kind] : null;
@@ -262,7 +263,9 @@ function RecipeLine({ r, skill }: { r: RecipeRow; skill: number }) {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span className={`q ${q}`} style={{ fontWeight: 700 }}>
-              {r.name}
+              <RecipeLink profession={profession} id={r.id}>
+                {r.name}
+              </RecipeLink>
             </span>
             <span className="muted" style={{ fontSize: 12 }}>
               {stateText(r, skill)}

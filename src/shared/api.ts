@@ -97,6 +97,46 @@ export interface RecipesResponse {
   rows: RecipeRow[];
 }
 
+export interface IngredientVendor {
+  name: string;
+  zone: string | null;
+  /** Copper for one purchase of `stack` items; null when unknown or not sold for gold alone. */
+  price: number | null;
+  stack: number;
+  /** What it costs besides gold, such as Merchant's Favor. */
+  otherCost: string | null;
+  limitedStock: boolean;
+  source: ValueSource;
+}
+
+/** One material of a recipe and the known ways to get it. */
+export interface Ingredient extends Reagent {
+  quality: number | null;
+  ahPrice: number | null;
+  listed: number | null;
+  /** Nodes that give it, its own first; zones with the most nodes first. */
+  gathered: {
+    node: string;
+    profession: string;
+    professionName: string;
+    skill: number;
+    /** The node only gives it now and then. */
+    byproduct: boolean;
+    zones: GatherZone[];
+  }[];
+  craftedBy: { recipeId: number; name: string; profession: string; professionName: string; skill: number | null }[];
+  /** The best few vendors for our faction, out of `vendorCount`. */
+  vendors: IngredientVendor[];
+  vendorCount: number;
+}
+
+export interface RecipeResponse {
+  data: DataInfo;
+  profession: Profession;
+  recipe: RecipeRow;
+  ingredients: Ingredient[];
+}
+
 export interface ProfessionsResponse {
   data: DataInfo;
   professions: Profession[];

@@ -12,6 +12,7 @@ import { Layout, useProfessions } from './Layout.tsx';
 import { Flips } from './pages/Flips.tsx';
 import { Gathering } from './pages/Gathering.tsx';
 import { Materials } from './pages/Materials.tsx';
+import { RecipeDetail } from './pages/RecipeDetail.tsx';
 import { Recipes } from './pages/Recipes.tsx';
 import { SkillLevels } from './pages/SkillLevels.tsx';
 import { Status } from './pages/Status.tsx';
@@ -41,6 +42,7 @@ createRoot(root).render(
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="recipes/:slug" element={<Recipes />} />
+          <Route path="recipes/:slug/:id" element={<RecipeDetail />} />
           <Route path="skills/:slug" element={<SkillLevels />} />
           <Route path="gathering/:slug" element={<Gathering />} />
           <Route path="materials" element={<Materials />} />
