@@ -101,7 +101,7 @@ export async function syncVendors(sql: Db, api: ForeverDbApi, build: string | nu
     stock.push(...mapped.stock);
     vendors += mapped.count;
     skipped += mapped.skipped;
-    total = mapped.total;
+    total = mapped.total ?? total;
     if (mapped.count < PAGE || (total !== null && vendors >= total)) break;
   }
   if (stock.length === 0 || (total !== null && vendors < total)) {

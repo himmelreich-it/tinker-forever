@@ -14,6 +14,8 @@ export interface FakeForeverDb {
   brokenRecipe: boolean;
   /** Herbalism nodes in a shape the mapping doesn't know. */
   unknownGatheringShape: boolean;
+  /** A full first page of vendors, then one in a shape the mapping doesn't know. */
+  brokenVendorPage: boolean;
   /** Claim more vendors than the list holds. */
   shortVendorList: boolean;
   /** Item ids ForeverDB answers 404 for. */
@@ -204,6 +206,7 @@ export function fakeForeverDb(): FakeForeverDb {
     brokenRecipe: false,
     unknownGatheringShape: false,
     shortVendorList: false,
+    brokenVendorPage: false,
     missingItems: new Set(),
     priceless: new Set(),
     fetch: (async (input: string | URL, init?: RequestInit) => {
@@ -266,6 +269,11 @@ export function fakeForeverDb(): FakeForeverDb {
           },
           meta,
         });
+      }
+      if (path === '/vendors' && fake.brokenVendorPage) {
+        if (Number(url.searchParams.get('offset')) > 0) return json({ oops: true });
+        const full = Array.from({ length: 100 }, (_, i) => ({ ...VENDORS[0], id: 1000 + i }));
+        return json({ data: full, meta: { ...meta, total: 300 } });
       }
       if (path === '/vendors') {
         const total = VENDORS.length + (fake.shortVendorList ? 50 : 0);

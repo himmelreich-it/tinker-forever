@@ -88,7 +88,16 @@ test('recipe page: what it makes, and where every ingredient comes from', async 
   await expectAccessible(page);
 
   await page.getByRole('link', { name: 'All Alchemy recipes' }).click();
-  await expect(page).toHaveURL(/\/recipes\/alchemy$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Alchemy', exact: true })).toBeVisible();
+
+  // From one recipe to the one that makes its ingredient, and back out with the browser's button.
+  await page.locator('tbody').getByRole('link', { name: 'Lesser Healing Potion', exact: true }).click();
+  await item('Minor Healing Potion').getByRole('link', { name: 'Minor Healing Potion' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Minor Healing Potion' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Lesser Healing Potion' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Alchemy', exact: true })).toBeVisible();
 
   // A herb only found as a by-product says which node to look for.
   await page.goto('/materials');

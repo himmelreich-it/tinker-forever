@@ -98,6 +98,11 @@ describe('ForeverDB sync', () => {
     await expect(syncVendors(db.sql, client, 'b2')).rejects.toThrow('got 2 of 52 vendors');
     expect(await rows()).toEqual(loaded);
 
+    fake.shortVendorList = false;
+    fake.brokenVendorPage = true;
+    await expect(syncVendors(db.sql, client, 'b2')).rejects.toThrow('got 100 of 300 vendors');
+    expect(await rows()).toEqual(loaded);
+
     // Display only: vendor stock doesn't change what anything is priced at.
     expect(await db.sql`select 1 from items where vendor_buy is not null`).toHaveLength(0);
   });

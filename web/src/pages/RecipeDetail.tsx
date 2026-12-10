@@ -19,7 +19,10 @@ export function RecipeDetail() {
 function RecipePage({ slug, id }: { slug: string; id: string }) {
   const [res] = useApi<RecipeResponse>(`/api/professions/${encodeURIComponent(slug)}/recipes/${encodeURIComponent(id)}`);
   const [skill] = useSkill(slug);
-  useEffect(() => window.scrollTo(0, 0), []);
+  // Braces matter: scrollTo can return a promise, which React would call as the cleanup.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   if (res.state === 'loading') return <Loading />;
   if (res.state === 'error') return <Failed message={res.message} />;
 
