@@ -13,8 +13,8 @@ import type { Db } from './client.ts';
 import { insertAggregatedSnapshot } from './market-write.ts';
 
 export const SAMPLE_HOUSE = { id: 1, name: 'Alliance' };
-/** The live default, as set by migrations/004_default_house.sql. */
-export const DEFAULT_HOUSE = { id: 110, name: 'Alliance' };
+/** The live default, as set by migrations/007_default_house_111.sql. */
+export const DEFAULT_HOUSE = { id: 111, name: 'Alliance' };
 const HOURS = 7 * 24;
 
 // [id, name, AH price, sold per day, listed, vendor sell]
