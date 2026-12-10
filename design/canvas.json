@@ -59,6 +59,16 @@
       "title": "Status & settings",
       "expand": "fill",
       "is_interactive": true
+    },
+    {
+      "file": "Trader.dc.html",
+      "x": 0,
+      "y": 3840,
+      "w": 1440,
+      "h": 1080,
+      "title": "Trader",
+      "expand": "fill",
+      "is_interactive": true
     }
   ],
   "annotations": [

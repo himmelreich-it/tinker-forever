@@ -192,6 +192,7 @@ export async function sourceStatus(sql: Db, settings: Settings, professions: Pro
     ['foreverdb:items', 'Vendor sell prices · ForeverDB for the gaps'],
     ['forever-ah', 'Forever AH cross-check'],
     ['retention', 'History clean-up'],
+    ['paper', 'Pretend-gold race'],
   ]);
   const jobs = [...new Set([...expected.map(([j]) => j), ...byJob.keys()])];
   return jobs.map((job) => {

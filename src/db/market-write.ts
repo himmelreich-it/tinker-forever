@@ -8,8 +8,10 @@ export interface AggregatedSnapshot {
   fetchedAt: Date;
   /** Seconds since the previous snapshot when sales were estimated; null for none. */
   salesWindowS: number | null;
-  prices: { itemId: number; minPrice: number; p10Price?: number; quantity: number; auctions?: number }[];
-  sales?: { itemId: number; soldQty: number; expiredQty?: number }[];
+  prices: { itemId: number; minPrice: number; p10Price?: number; quantity: number; auctions?: number; levels?: [number, number][] }[];
+  sales?: { itemId: number; soldQty: number; expiredQty?: number; byPrice?: [number, number, number][] }[];
+  /** Whether `sales` say at what price (an item without any then sold nothing). */
+  salesByPrice?: boolean;
   bytes?: number | null;
 }
 
@@ -24,9 +26,9 @@ export async function writeAggregatedSnapshot(sql: Db, s: AggregatedSnapshot): P
 /** Same as writeAggregatedSnapshot, inside a transaction the caller holds. */
 export async function insertAggregatedSnapshot(tx: Tx, s: AggregatedSnapshot): Promise<number> {
   const [snap] = await tx<{ id: number }[]>`
-    insert into ah_snapshots (house, fetched_at, n_auctions, n_items, bytes, sales_window_s)
+    insert into ah_snapshots (house, fetched_at, n_auctions, n_items, bytes, sales_window_s, sales_by_price)
     values (${s.house}, ${s.fetchedAt}::timestamptz, ${s.prices.reduce((n, p) => n + (p.auctions ?? 1), 0)},
-      ${s.prices.length}, ${s.bytes ?? null}, ${s.salesWindowS})
+      ${s.prices.length}, ${s.bytes ?? null}, ${s.salesWindowS}, ${s.salesByPrice ?? false})
     returning id`;
   const id = snap?.id;
   if (id === undefined) throw new Error('snapshot insert returned no id');
@@ -37,6 +39,7 @@ export async function insertAggregatedSnapshot(tx: Tx, s: AggregatedSnapshot): P
     p10_price: p.p10Price ?? p.minPrice,
     quantity: p.quantity,
     n_auctions: p.auctions ?? 1,
+    levels: p.levels ? p.levels.flat() : null,
   }));
   for (let i = 0; i < prices.length; i += 1000) {
     await tx`insert into ah_item_prices ${tx(prices.slice(i, i + 1000))}`;
@@ -46,6 +49,8 @@ export async function insertAggregatedSnapshot(tx: Tx, s: AggregatedSnapshot): P
     item_id: e.itemId,
     sold_qty: e.soldQty,
     expired_qty: e.expiredQty ?? 0,
+    sure_qty: e.byPrice ? e.byPrice.reduce((n, [, sure]) => n + sure, 0) : null,
+    by_price: e.byPrice ? e.byPrice.flat() : null,
   }));
   for (let i = 0; i < sales.length; i += 1000) {
     await tx`insert into ah_sales_est ${tx(sales.slice(i, i + 1000))}`;

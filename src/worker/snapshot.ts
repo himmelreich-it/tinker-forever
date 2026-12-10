@@ -1,6 +1,6 @@
 import type { Db } from '../db/client.ts';
 import { insertAggregatedSnapshot } from '../db/market-write.ts';
-import { aggregatePrices, estimateSales, type Listing, orderBook, type SalesEstimate } from './auctions.ts';
+import { aggregatePrices, estimateSales, type Listing, orderBook, type SalesEstimate, salesByPrice } from './auctions.ts';
 
 /** Past this gap between snapshots, vanished auctions say too little to count as sales. */
 export const MAX_SALES_GAP_S = 2 * 3600;
@@ -36,19 +36,15 @@ export async function recordSnapshot(
 
     const gapS = prev ? Math.round((fetchedAt.getTime() - prev.fetched_at.getTime()) / 1000) : null;
     const salesWindowS = gapS !== null && gapS > 0 && gapS <= MAX_SALES_GAP_S ? gapS : null;
-    const sales =
-      salesWindowS === null
-        ? []
-        : estimateSales(
-            previous.map((p) => ({
-              auctionId: p.auction_id,
-              itemId: p.item_id,
-              quantity: p.quantity,
-              unitPrice: p.unit_price,
-              timeLeft: p.time_left,
-            })),
-            unique,
-          );
+    const before = previous.map((p) => ({
+      auctionId: p.auction_id,
+      itemId: p.item_id,
+      quantity: p.quantity,
+      unitPrice: p.unit_price,
+      timeLeft: p.time_left,
+    }));
+    const sales = salesWindowS === null ? [] : estimateSales(before, unique);
+    const byPrice = salesWindowS === null ? null : salesByPrice(before, unique);
 
     const snapshotId = await insertAggregatedSnapshot(tx, {
       house,
@@ -56,7 +52,8 @@ export async function recordSnapshot(
       salesWindowS,
       bytes,
       prices: aggregatePrices(orderBook(unique)),
-      sales: sales.filter((s) => s.soldQty > 0 || s.expiredQty > 0),
+      sales: sales.filter((s) => s.soldQty > 0 || s.expiredQty > 0).map((s) => ({ ...s, byPrice: byPrice?.get(s.itemId) ?? [] })),
+      salesByPrice: byPrice !== null,
     });
 
     const firstSeen = new Map(previous.map((p) => [p.auction_id, p.first_seen]));

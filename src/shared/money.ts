@@ -26,3 +26,16 @@ export function formatMoney(copper: number): string {
   if (c || parts.length === 0) parts.push(`${c}c`);
   return (negative ? '−' : '') + parts.join(' ');
 }
+
+/** Copper from what someone typed: "1g 20s", "45s", "1.5g", "7c". Null when it isn't an amount. */
+export function parseMoney(text: string): number | null {
+  const compact = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/,(?=\d{3}(?!\d))/g, '')
+    .replace(',', '.');
+  if (!/^(\d+(\.\d+)?g)?(\d+(\.\d+)?s)?(\d+c)?$/.test(compact) || compact === '') return null;
+  const part = (unit: string) => Number(new RegExp(`([\\d.]+)${unit}`).exec(compact)?.[1] ?? 0);
+  return Math.round(part('g') * 10_000 + part('s') * 100 + part('c'));
+}

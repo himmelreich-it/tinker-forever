@@ -8,8 +8,12 @@
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { newPortfolio, step, stockValue } from '../domain/portfolio.ts';
+import { DAY, HOUR } from '../domain/trader.ts';
+import { PRESETS, type TradeRules } from '../shared/trading.ts';
 import { type ItemRecord, type RecipeRecord, replaceGathering, replaceRanks, replaceRecipes, setSetting, upsertItems } from './catalog.ts';
 import type { Db } from './client.ts';
+import { loadHistories } from './history.ts';
 import { insertAggregatedSnapshot } from './market-write.ts';
 
 export const SAMPLE_HOUSE = { id: 1, name: 'Alliance' };
@@ -337,6 +341,30 @@ const ZONES: Record<string, number> = {
   'Swamp of Sorrows': 1435,
 };
 
+// For the Trader page: [id, name, quality, usual price, sold per day, listed, fall in the newest snapshot in percent]
+type TradeGood = [number, string, number, number, number, number, number];
+const TRADE_GOODS: TradeGood[] = [
+  [14047, 'Runecloth', 1, 1200, 900, 2400, 18],
+  [3575, 'Iron Bar', 1, 2200, 300, 640, 14],
+  [4234, 'Heavy Leather', 1, 900, 240, 420, 12],
+  [4304, 'Thick Leather', 1, 520, 400, 900, 0],
+  [2592, 'Wool Cloth', 1, 350, 500, 1500, 0],
+  [7080, 'Essence of Water', 2, 52_000, 12, 18, 25],
+];
+
+/** Now and then a trade good is cheap for a few hours: something for the pretend-gold race to buy. */
+const dips = (id: number, age: number) => (age + id) % 41 < 4;
+
+/** A made-up spread over the cheapest price. */
+function sampleLevels(price: number, listed: number): [number, number][] {
+  const third = Math.max(1, Math.round(listed / 3));
+  return [
+    [price, third],
+    [Math.round(price * 1.03), third],
+    [Math.round(price * 1.08), third],
+  ];
+}
+
 const HERB_NODES: [string, number, [string, number][]][] = [
   [
     'Peacebloom',
@@ -468,7 +496,8 @@ function reagentId(ref: string | number): number {
 /** Every table that holds fetched or derived data (not settings or professions). */
 async function clearData(sql: Db): Promise<void> {
   await sql`truncate ah_snapshots, ah_auctions, alert_state, job_runs, items, recipes, gather_nodes,
-    gather_best_zones, profession_ranks, upstream_raw, sync_state, foreverdb_usage restart identity cascade`;
+    gather_best_zones, profession_ranks, upstream_raw, sync_state, foreverdb_usage, trades, trade_sales, paper_portfolios, paper_values,
+    imported_prices restart identity cascade`;
 }
 
 /**
@@ -509,6 +538,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
       vendorBuy: 180,
       vendorBuyNote: 'Alchemy supplies',
     },
+    ...TRADE_GOODS.map(([id, name, quality]) => ({ id, name, quality })),
     ...POTIONS.map(([, name, id, quality, , , , sell]) => ({
       id,
       name,
@@ -560,32 +590,55 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
   const market: [number, number, number, number][] = [
     ...HERBS.map(([id, , price, sold, listed]): [number, number, number, number] => [id, price, sold, listed]),
     ...POTIONS.map(([, , id, , , , price, , sold, listed]): [number, number, number, number] => [id, price, sold, listed]),
+    ...TRADE_GOODS.map(([id, , , price, sold, listed, fall]): [number, number, number, number] => [
+      id,
+      Math.round(price * (1 - fall / 100)),
+      sold,
+      listed,
+    ]),
   ];
+  const usualPrice = new Map(TRADE_GOODS.map(([id, , , price]) => [id, price]));
   const latest = now.getTime() - 12 * 60_000;
   const owed = new Map<number, number>();
   await sql.begin(async (tx) => {
     for (let h = HOURS - 1; h >= 0; h--) {
       const at = new Date(latest - h * 3600_000);
       const age = HOURS - 1 - h; // 0 for the oldest snapshot
-      const sales: { itemId: number; soldQty: number }[] = [];
+      const sales: { itemId: number; soldQty: number; byPrice: [number, number, number][] }[] = [];
       if (age > 0) {
-        for (const [id, , sold] of market) {
+        for (const [id, price, sold] of market) {
           const due = (owed.get(id) ?? 0) + (sold / 24) * (1 + 0.5 * wobble(id, age));
           const whole = Math.floor(due);
           owed.set(id, due - whole);
-          if (whole > 0) sales.push({ itemId: id, soldQty: whole });
+          if (whole > 0) {
+            const p = usualPrice.get(id) ?? price;
+            const high = Math.ceil(whole / 2);
+            sales.push({
+              itemId: id,
+              soldQty: whole,
+              byPrice: [
+                [Math.round(p * 1.03), high, Math.ceil(whole / 4)],
+                [Math.round(p * 0.97), whole - high, 0],
+              ],
+            });
+          }
         }
       }
       // Prices drift a little over the week; some trend up, some down.
       const prices = market.map(([id, price, , listed]) => {
         const trend = 1 + ((id % 7) - 3) * 0.012 * (age / HOURS - 1);
-        const p = Math.max(1, Math.round(price * trend * (1 + 0.06 * wobble(id, age))));
+        const usual = usualPrice.get(id);
+        const p =
+          usual === undefined
+            ? Math.max(1, Math.round(price * trend * (1 + 0.06 * wobble(id, age))))
+            : Math.round(usual * (dips(id, age) ? 0.8 : 1 + 0.02 * wobble(id, age)));
         return {
           itemId: id,
           minPrice: p,
           p10Price: Math.round(p * 1.04),
           quantity: Math.max(1, Math.round(listed * (1 + 0.2 * wobble(id + 1, age)))),
           auctions: Math.ceil(listed / 5),
+          levels: sampleLevels(p, listed),
         };
       });
       // The newest snapshot carries the exact figures the mockups show.
@@ -597,6 +650,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
               p10Price: Math.round(price * 1.04),
               quantity: listed,
               auctions: Math.ceil(listed / 5),
+              levels: sampleLevels(price, listed),
             }))
           : prices;
       await insertAggregatedSnapshot(tx, {
@@ -606,6 +660,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
         bytes: 8_700_000,
         prices: exact,
         sales,
+        salesByPrice: age > 0,
       });
     }
   });
@@ -656,6 +711,42 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
   ])}`;
   await sql`insert into foreverdb_usage (day, requests) values (${now.toISOString().slice(0, 10)}::date, 1240)`;
 
+  await sql`insert into trades ${sql([
+    { house: SAMPLE_HOUSE.id, item_id: 4304, quantity: 60, unit_cost: 410, target_price: 515, bought_at: ago(26 * 60) },
+    { house: SAMPLE_HOUSE.id, item_id: 2592, quantity: 80, unit_cost: 300, target_price: 365, bought_at: ago(8 * 60) },
+  ])}`;
+  await seedRace(sql, new Date(latest));
+
   await setSetting(sql, 'houses', [SAMPLE_HOUSE]);
   await setSetting(sql, 'data_mode', 'sample');
+}
+
+/** Four days of the pretend-gold race, as the worker would have traded it. */
+async function seedRace(sql: Db, latest: Date): Promise<void> {
+  const gold = 400_000;
+  const start = latest.getTime() - 4 * DAY;
+  const items = await loadHistories(sql, {
+    house: SAMPLE_HOUSE.id,
+    since: new Date(latest.getTime() - HOURS * HOUR),
+    until: latest,
+    itemIds: TRADE_GOODS.map(([id]) => id),
+    levels: 'all',
+  });
+  const world = { items, cutPct: 5 };
+  const entries = [...PRESETS, { name: 'Your rules', knobs: PRESETS[1]?.knobs }];
+  for (const { name, knobs } of entries) {
+    if (!knobs) continue;
+    const rules: TradeRules = { ...knobs, reserve: 0, loginsDay: 2, ignored: [] };
+    const p = newPortfolio(gold, start);
+    const values: { at: Date; cash: number; stock: number }[] = [{ at: new Date(start), cash: gold, stock: 0 }];
+    for (let t = start + HOUR; t <= latest.getTime(); t += HOUR) {
+      step(p, world, rules, 'cautious', t);
+      values.push({ at: new Date(t), cash: Math.round(p.cash), stock: Math.round(stockValue(p, world, t)) });
+    }
+    const [row] = await sql<{ id: number }[]>`
+      insert into paper_portfolios (house, name, rules, ah_cut_pct, start_gold, started_at, state)
+      values (${SAMPLE_HOUSE.id}, ${name}, ${sql.json(rules as never)}, 5, ${gold}, ${new Date(start)}, ${sql.json(p as never)})
+      returning id`;
+    await sql`insert into paper_values ${sql(values.map((v) => ({ ...v, portfolio_id: row?.id ?? 0 })))}`;
+  }
 }

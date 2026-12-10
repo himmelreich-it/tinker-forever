@@ -72,6 +72,10 @@ export function Layout() {
             <Icon name="swap" />
             Vendor flips
           </NavLink>
+          <NavLink to="/trader">
+            <Icon name="coins" />
+            Trader
+          </NavLink>
           <NavLink to="/status">
             <Icon name="pulse" />
             Status

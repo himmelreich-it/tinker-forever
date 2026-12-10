@@ -79,6 +79,7 @@ export interface ItemPrice {
   p10Price: number;
   quantity: number;
   auctions: number;
+  levels: [number, number][];
 }
 
 export function aggregatePrices(book: OrderBook): ItemPrice[] {
@@ -99,6 +100,7 @@ export function aggregatePrices(book: OrderBook): ItemPrice[] {
       p10Price: Math.round(p10),
       quantity,
       auctions: entries.length,
+      levels: priceLevels(entries),
     });
   }
   return out;
@@ -139,4 +141,76 @@ export function estimateSales(previous: Listing[], current: Listing[]): SalesEst
     }
   }
   return [...byItem.values()];
+}
+
+/** Price levels kept per item and snapshot: enough to see what buying a lot would cost. */
+const MAX_LEVELS = 10;
+
+/** The cheapest price levels of one item, listings at the same price taken together. */
+export function priceLevels(entries: [number, number][]): [number, number][] {
+  const levels: [number, number][] = [];
+  for (const [raw, quantity] of entries) {
+    const price = Math.round(raw);
+    const last = levels.at(-1);
+    if (last && last[0] === price) last[1] += quantity;
+    else if (levels.length === MAX_LEVELS) break;
+    else levels.push([price, quantity]);
+  }
+  return levels;
+}
+
+/** Price levels kept per item and hour of sales; what is cheaper is added to the cheapest one kept. */
+const MAX_SALE_LEVELS = 8;
+
+/**
+ * What was bought between two snapshots, by price: item id -> [price, certainly, perhaps][],
+ * dearest first. Certain: a listing that shrank, and listings cheaper than one
+ * that did (buyers get the cheapest first). Perhaps: other listings gone with
+ * time left, which may have been cancelled.
+ */
+export function salesByPrice(previous: Listing[], current: Listing[]): Map<number, [number, number, number][]> {
+  const now = new Map(current.map((l) => [l.auctionId, l]));
+  /** Dearest listing of each item that someone bought part of. */
+  const shrunk = new Map<number, number>();
+  for (const p of previous) {
+    const c = now.get(p.auctionId);
+    if (c && c.quantity < p.quantity) shrunk.set(p.itemId, Math.max(shrunk.get(p.itemId) ?? 0, p.unitPrice));
+  }
+  const byItem = new Map<number, Map<number, [number, number]>>();
+  const add = (l: Listing, sure: number, perhaps: number) => {
+    const prices = byItem.get(l.itemId) ?? new Map<number, [number, number]>();
+    byItem.set(l.itemId, prices);
+    const price = Math.round(l.unitPrice);
+    const e = prices.get(price) ?? [0, 0];
+    prices.set(price, [e[0] + sure, e[1] + perhaps]);
+  };
+  for (const p of previous) {
+    const c = now.get(p.auctionId);
+    if (c) {
+      if (c.quantity < p.quantity) add(p, p.quantity - c.quantity, 0);
+    } else if (SAFE_TIME_LEFT.has(p.timeLeft)) {
+      const sure = p.unitPrice < (shrunk.get(p.itemId) ?? 0);
+      add(p, sure ? p.quantity : 0, sure ? 0 : p.quantity);
+    }
+  }
+  const out = new Map<number, [number, number, number][]>();
+  for (const [itemId, prices] of byItem) {
+    const all = [...prices].map(([price, [sure, perhaps]]): [number, number, number] => [price, sure, perhaps]).sort((a, b) => b[0] - a[0]);
+    const kept = all.slice(0, MAX_SALE_LEVELS);
+    const rest = all.slice(MAX_SALE_LEVELS);
+    const cheapest = rest.at(-1);
+    const last = kept.at(-1);
+    if (cheapest && last) {
+      // Booked at the cheapest price, so nothing counts as sold for more than it was.
+      const merged: [number, number, number] = [...last];
+      merged[0] = cheapest[0];
+      for (const [, sure, perhaps] of rest) {
+        merged[1] += sure;
+        merged[2] += perhaps;
+      }
+      kept[kept.length - 1] = merged;
+    }
+    out.set(itemId, kept);
+  }
+  return out;
 }

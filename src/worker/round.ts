@@ -5,11 +5,12 @@
  */
 import type { Db } from '../db/client.ts';
 import { listProfessions } from '../server/queries.ts';
-import { loadSettings, type Settings } from '../server/settings.ts';
+import { loadSettings, mainHouse, type Settings } from '../server/settings.ts';
 import { BlizzardApi } from './blizzard.ts';
 import { ForeverDbApi, ForeverDbUnavailable } from './foreverdb/client.ts';
 import { currentBuild, fillVendorPrices, syncProfession } from './foreverdb/sync.ts';
 import { runJob } from './jobs.ts';
+import { runPaperTrades } from './paper.ts';
 import { pruneHistory } from './retention.ts';
 import { scanHouse } from './scan.ts';
 import type { Notify } from './telegram.ts';
@@ -60,6 +61,11 @@ async function scanHouses(deps: RoundDeps, settings: Settings, log: (line: strin
       log(`${house.name}: ${message}`);
       return { result: r, message };
     });
+  }
+  const house = mainHouse(settings)?.id ?? null;
+  const [race] = await deps.sql`select 1 from paper_portfolios where house = ${house} limit 1`;
+  if (race && house !== null) {
+    await runJob(deps.sql, 'paper', async () => ({ result: null, message: await runPaperTrades(deps.sql, house) }));
   }
 }
 

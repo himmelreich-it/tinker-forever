@@ -15,6 +15,7 @@ import { Materials } from './pages/Materials.tsx';
 import { Recipes } from './pages/Recipes.tsx';
 import { SkillLevels } from './pages/SkillLevels.tsx';
 import { Status } from './pages/Status.tsx';
+import { Trader } from './pages/Trader.tsx';
 
 function Home() {
   const { res, crafting } = useProfessions();
@@ -44,6 +45,7 @@ createRoot(root).render(
           <Route path="gathering/:slug" element={<Gathering />} />
           <Route path="materials" element={<Materials />} />
           <Route path="flips" element={<Flips />} />
+          <Route path="trader" element={<Trader />} />
           <Route path="status" element={<Status />} />
           <Route path="*" element={<NotFound />} />
         </Route>
