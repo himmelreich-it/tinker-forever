@@ -289,14 +289,25 @@ export function mapGathering(body: unknown): MappedGathering {
 // --- Items ----------------------------------------------------------------------
 
 const Item = z.object({
-  data: z.object({ id: z.number(), name: z.string().nullish(), qualityId: z.number().nullish(), sellPrice: z.number().nullish() }),
+  data: z.object({
+    id: z.number(),
+    name: z.string().nullish(),
+    qualityId: z.number().nullish(),
+    sellPrice: z.number().nullish(),
+    liveClient: z.object({ changes: z.array(z.object({ field: z.string().nullish() })).nullish() }).nullish(),
+  }),
 });
 
-/** GET /items/{id}: name, quality and vendor sell price, when ForeverDB has one. */
+/**
+ * GET /items/{id}: name, quality and vendor sell price, when ForeverDB has one.
+ * When the live game changed the price, `sellPrice` still holds the beta's: unknown.
+ */
 export function mapItem(body: unknown): ItemRecord | null {
   const parsed = Item.safeParse(body);
   if (!parsed.success) return null;
-  const { id, name, qualityId, sellPrice } = parsed.data.data;
+  const { id, name, qualityId, liveClient } = parsed.data.data;
+  const outdated = liveClient?.changes?.some((c) => c.field === 'Sell price') ?? false;
+  const sellPrice = outdated ? null : parsed.data.data.sellPrice;
   return {
     ...named(id, name, qualityId),
     ...(sellPrice && sellPrice > 0 ? { vendorSell: sellPrice, vendorSellSource: 'foreverdb' as const } : {}),

@@ -16,6 +16,8 @@ export interface FakeForeverDb {
   unknownGatheringShape: boolean;
   /** Item ids ForeverDB answers 404 for. */
   missingItems: Set<number>;
+  /** Item ids ForeverDB has no sell price for. */
+  priceless: Set<number>;
 }
 
 const trainer = (name: string, faction: string) => ({
@@ -164,6 +166,7 @@ export function fakeForeverDb(): FakeForeverDb {
     brokenRecipe: false,
     unknownGatheringShape: false,
     missingItems: new Set(),
+    priceless: new Set(),
     fetch: (async (input: string | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       const path = url.pathname.replace('/api/v1', '');
@@ -229,7 +232,10 @@ export function fakeForeverDb(): FakeForeverDb {
       if (item && fake.missingItems.has(Number(item[1]))) return json({ error: 'not_found' }, 404);
       if (item) {
         const id = Number(item[1]);
-        return json({ data: { id, name: `Item ${id}`, quality: 'Common', qualityId: 1, sellPrice: id % 97 }, meta });
+        return json({
+          data: { id, name: `Item ${id}`, quality: 'Common', qualityId: 1, sellPrice: fake.priceless.has(id) ? null : id % 97 },
+          meta,
+        });
       }
       return json({ error: 'not_found' }, 404);
     }) as typeof fetch,

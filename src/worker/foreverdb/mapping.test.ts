@@ -108,4 +108,12 @@ describe('mapItem', () => {
     });
     expect(mapItem({ data: { id: 1, sellPrice: 0 } })).toEqual({ id: 1 });
   });
+
+  it('leaves the sell price unknown when the live game changed it', () => {
+    const item = (field: string) => ({
+      data: { id: 7, sellPrice: 900, liveClient: { change: 'changed', changes: [{ field, beta: '9s', live: '3s' }] } },
+    });
+    expect(mapItem(item('Sell price'))).toEqual({ id: 7 });
+    expect(mapItem(item('Item level'))).toMatchObject({ id: 7, vendorSell: 900 });
+  });
 });
