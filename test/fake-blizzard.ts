@@ -15,6 +15,8 @@ export interface FakeBlizzard {
   auctions: FakeAuction[];
   commodities: FakeAuction[];
   items: Record<number, { name: string; sell_price?: number; quality?: { type: string } }>;
+  /** Items whose lookup fails. */
+  failing: Set<number>;
 }
 
 export function fakeBlizzard(): FakeBlizzard {
@@ -23,6 +25,7 @@ export function fakeBlizzard(): FakeBlizzard {
     auctions: [],
     commodities: [],
     items: {},
+    failing: new Set(),
     fetch: (async (input: string | URL) => {
       const url = new URL(String(input));
       fake.calls.push(url.pathname);
@@ -32,6 +35,7 @@ export function fakeBlizzard(): FakeBlizzard {
       if (/\/auctions\/\d+$/.test(url.pathname)) return json({ auctions: fake.auctions });
       const item = /\/data\/wow\/item\/(\d+)$/.exec(url.pathname);
       if (item) {
+        if (fake.failing.has(Number(item[1]))) return json({ code: 403 }, 403);
         const found = fake.items[Number(item[1])];
         return found ? json(found) : json({ code: 404 }, 404);
       }

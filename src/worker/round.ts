@@ -56,7 +56,7 @@ async function scanHouses(deps: RoundDeps, settings: Settings, log: (line: strin
   for (const house of settings.houses) {
     await runJob(deps.sql, `ah:${house.id}`, async () => {
       const r = await scanHouse({ sql: deps.sql, api, notify: deps.notify, now: deps.now }, settings, house.id);
-      const message = `${r.listings} listings, ${r.flips.length} flips, ${r.alerted.length} alerted${r.itemsLeft ? `, ${r.itemsLeft} items still to look up` : ''}`;
+      const message = `${r.listings} listings, ${r.flips.length} flips, ${r.alerted.length} alerted${r.unverified.length ? `, ${r.unverified.length} flips left out (vendor price not confirmed)` : ''}${r.itemsLeft ? `, ${r.itemsLeft} items still to look up` : ''}`;
       log(`${house.name}: ${message}`);
       return { result: r, message };
     });

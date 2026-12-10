@@ -114,6 +114,14 @@ describe('ForeverDB sync', () => {
     const [peacebloom] = await db.sql`select name, vendor_sell, vendor_sell_source from items where id = 2447`;
     expect(peacebloom).toEqual({ name: 'Item 2447', vendor_sell: 2447 % 97, vendor_sell_source: 'foreverdb' });
     expect(await fillVendorPrices(db.sql, client, 10)).toBe('0 looked up, 0 sell prices filled');
+
+    // After a week it asks again, and a price ForeverDB no longer has becomes unknown.
+    await db.sql`update items set foreverdb_checked_at = now() - interval '8 days' where id = 2447`;
+    fake.priceless.add(2447);
+    expect(await fillVendorPrices(db.sql, client, 10)).toBe('1 looked up, 0 sell prices filled');
+    expect(await db.sql`select vendor_sell, vendor_sell_source from items where id = 2447`).toEqual([
+      { vendor_sell: null, vendor_sell_source: null },
+    ]);
   });
 
   it('waits out a short 429, gives up on a long one, and stops at the daily budget', async () => {

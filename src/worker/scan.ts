@@ -3,7 +3,7 @@ import type { Settings } from '../server/settings.ts';
 import { normalizeAuctions, orderBook } from './auctions.ts';
 import type { BlizzardApi } from './blizzard.ts';
 import { type AlertState, alertText, craftFlips, directFlips, type Flip, type FlipItem, type FlipRecipe, selectNew } from './flips.ts';
-import { checkItems, refreshItems } from './items.ts';
+import { checkItems, fetchMissingItems, refreshStaleItems } from './items.ts';
 import { recordSnapshot } from './snapshot.ts';
 import type { Notify } from './telegram.ts';
 
@@ -24,6 +24,8 @@ export interface ScanResult {
   flips: Flip[];
   alerted: Flip[];
   itemsLeft: number;
+  /** Flips left out because Blizzard didn't answer for their vendor price. */
+  unverified: Flip[];
 }
 
 /**
@@ -74,26 +76,25 @@ export async function scanHouse(deps: ScanDeps, settings: Settings, house: numbe
   const book = orderBook(listings);
   const recipes = await loadFlipRecipes(sql);
   const ids = [...new Set([...book.keys(), ...recipes.flatMap((r) => [r.outputId, ...r.reagents.keys()])])];
-  // 500 an hour gets round every item on the AH (about 8,000) within a day.
-  const { checked, left } = await refreshItems(sql, api, ids, {
-    maxNew: deps.maxNewItems ?? 2000,
-    maxStale: deps.maxStaleItems ?? 500,
-  });
+  const { checked, left } = await fetchMissingItems(sql, api, ids, deps.maxNewItems ?? 2000);
 
   const minProfit = settings.alerts.min_profit;
   const findFlips = (items: Map<number, FlipItem>) =>
     [...craftFlips(book, items, recipes, 1), ...directFlips(book, items, 1)]
       .filter((f) => f.profit >= minProfit)
       .sort((a, b) => b.profit - a.profit);
-  // A cut vendor price turns every listing into a false flip: before reporting
-  // one, ask Blizzard what the vendor pays now.
+  // A cut vendor price turns every listing into a false flip: only report a flip
+  // when Blizzard just answered what the vendor pays now.
   const candidates = new Set(findFlips(await loadFlipItems(sql, ids)).map((f) => f.itemId));
-  await checkItems(
+  const rechecked = await checkItems(
     sql,
     api,
     [...candidates].filter((id) => !checked.has(id)),
   );
-  const flips = findFlips(await loadFlipItems(sql, ids));
+  const verified = (f: Flip) => checked.has(f.itemId) || rechecked.has(f.itemId);
+  const found = findFlips(await loadFlipItems(sql, ids));
+  const flips = found.filter(verified);
+  const unverified = found.filter((f) => !verified(f));
   if (flips.length) {
     await sql`insert into flips ${sql(
       flips.map((f) => ({
@@ -118,7 +119,7 @@ export async function scanHouse(deps: ScanDeps, settings: Settings, house: numbe
       const rows = await tx<{ key: string; profit: number; alerted_at: Date }[]>`
         select key, profit, alerted_at from alert_state where key like ${`${house}:%`} for update`;
       const state = new Map<string, AlertState>(rows.map((r) => [r.key, { profit: r.profit, alertedAt: r.alerted_at.getTime() }]));
-      const fresh = selectNew(flips, state, house, settings.alerts.realert_hours, fetchedAt.getTime());
+      const fresh = selectNew(flips, state, house, settings.alerts.realert_hours, fetchedAt.getTime(), unverified);
       await tx`delete from alert_state where key like ${`${house}:%`}`;
       if (state.size) {
         await tx`insert into alert_state ${tx(
@@ -132,5 +133,7 @@ export async function scanHouse(deps: ScanDeps, settings: Settings, house: numbe
       await deps.notify(`${name}: ${alerted.length} flip${alerted.length === 1 ? '' : 's'}`, alertText(alerted));
     }
   }
-  return { snapshotId, listings: listings.length, flips, alerted, itemsLeft: left };
+  // Last, so it can't hold up the flips. 500 an hour gets round every item on the AH (about 8,000) within a day.
+  await refreshStaleItems(sql, api, ids, deps.maxStaleItems ?? 500);
+  return { snapshotId, listings: listings.length, flips, alerted, itemsLeft: left, unverified };
 }

@@ -168,11 +168,19 @@ export interface AlertState {
 /**
  * Which flips to alert on: new ones, ones whose profit grew by half, and ones
  * last alerted more than `realertHours` ago. Updates `state` in place and drops
- * flips that vanished, so a reappearance alerts again.
+ * flips that vanished, so a reappearance alerts again. `unverified` flips may
+ * still be there: their state is kept.
  */
-export function selectNew(flips: Flip[], state: Map<string, AlertState>, house: number, realertHours: number, now: number): Flip[] {
+export function selectNew(
+  flips: Flip[],
+  state: Map<string, AlertState>,
+  house: number,
+  realertHours: number,
+  now: number,
+  unverified: Flip[] = [],
+): Flip[] {
   const fresh: Flip[] = [];
-  const seen = new Set<string>();
+  const seen = new Set(unverified.map((f) => alertKey(house, f)));
   for (const f of flips) {
     const key = alertKey(house, f);
     seen.add(key);

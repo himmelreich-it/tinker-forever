@@ -84,12 +84,15 @@ export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, b
 /**
  * Vendor sell prices Blizzard doesn't have, for items the enabled professions
  * use or make, at most `max` lookups per call; the rest follow next round.
- * An item ForeverDB doesn't know is marked checked like any other.
+ * An item ForeverDB doesn't know is marked checked like any other. Prices from
+ * ForeverDB are looked up again after a week, as vendor prices change.
  */
 export async function fillVendorPrices(sql: Db, api: ForeverDbApi, max: number): Promise<string> {
   const gaps = await sql<{ id: number }[]>`
     select i.id from items i
-    where i.vendor_sell is null and i.blizzard_checked_at is not null and i.foreverdb_checked_at is null
+    where i.blizzard_checked_at is not null
+      and (i.vendor_sell is null and i.foreverdb_checked_at is null
+        or i.vendor_sell_source = 'foreverdb' and i.foreverdb_checked_at < now() - interval '7 days')
       and (exists (select 1 from recipe_reagents g join recipes r on r.id = g.recipe_id join professions p on p.slug = r.profession
                    where p.enabled and g.item_id = i.id)
         or exists (select 1 from recipes r join professions p on p.slug = r.profession where p.enabled and r.item_id = i.id)
@@ -100,7 +103,7 @@ export async function fillVendorPrices(sql: Db, api: ForeverDbApi, max: number):
     const body = await api.get(`/items/${id}`);
     const item = body ? mapItem(body) : null;
     if (item?.vendorSell) filled++;
-    if (item) await upsertItems(sql, [item]);
+    if (item) await upsertItems(sql, [{ vendorSell: null, vendorSellSource: null, ...item }]);
     await sql`update items set foreverdb_checked_at = now() where id = ${id}`;
   }
   return `${gaps.length} looked up, ${filled} sell prices filled`;
