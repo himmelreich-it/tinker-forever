@@ -4,6 +4,8 @@
  * missing rather than treating it as zero.
  */
 
+import type { RuleKnobs, TradeRules, TradingSettings } from './trading.ts';
+
 export type ProfessionKind = 'crafting' | 'gathering' | 'secondary';
 export type Faction = 'alliance' | 'horde';
 export type LearnKind = 'trainer' | 'vendor' | 'quest' | 'drop';
@@ -224,4 +226,138 @@ export interface SettingsUpdate {
   ahCutPct?: number;
   alerts?: { enabled?: boolean; minProfit?: number };
   professions?: Record<string, boolean>;
+  trading?: Partial<TradingSettings>;
+}
+
+// Trader ----------------------------------------------------------------------
+
+export interface TradeItem {
+  itemId: number;
+  name: string | null;
+  quality: number | null;
+}
+
+export type TraderTip = TradeItem & {
+  price: number;
+  usual: number;
+  dropPct: number;
+  /** Null with less than a week of prices. */
+  trendPct: number | null;
+  salesDay: number;
+  payMax: number;
+  quantity: number;
+  cost: number;
+  listAt: number;
+  profit: number;
+};
+
+export type MarketItem = TradeItem & {
+  price: number | null;
+  usual: number | null;
+  dropPct: number | null;
+  trendPct: number | null;
+  salesDay: number | null;
+  listed: number | null;
+  /** 'buy', or why the rules wouldn't. */
+  verdict: 'buy' | 'stale' | 'ignored' | 'not-listed' | 'building' | 'drop' | 'slow' | 'falling' | 'margin' | 'no-gold';
+};
+
+export type TradeHolding = TradeItem & {
+  id: number;
+  /** What is left of it. */
+  quantity: number;
+  unitCost: number;
+  boughtAt: string;
+  price: number | null;
+  action: 'list' | 'wait' | 'clear' | 'unknown';
+  listAt: number | null;
+  profit: number | null;
+};
+
+export interface TraderResponse {
+  data: DataInfo;
+  settings: TradingSettings;
+  /** The latest prices are too old to buy on. */
+  stale: boolean;
+  /** Hours of price history still missing before tips can be given; 0 when there is enough. */
+  hoursToGo: number;
+  tips: TraderTip[];
+  ignored: TradeItem[];
+  holdings: TradeHolding[];
+  /** What the player made on everything sold so far. */
+  earned: number;
+  watched: MarketItem[];
+}
+
+export interface MarketSearchResponse {
+  items: MarketItem[];
+}
+
+export interface RacePortfolio {
+  id: number;
+  name: string;
+  rules: TradeRules;
+  cash: number;
+  stock: number;
+  bought: number;
+  sold: number;
+  /** [ISO time, worth], oldest first. */
+  curve: [string, number][];
+}
+
+export interface RaceResponse {
+  startGold: number | null;
+  startedAt: string | null;
+  portfolios: RacePortfolio[];
+}
+
+export type PriceSource = 'own' | 'imported';
+
+export interface SimulationRequest {
+  source: PriceSource;
+  gold: number;
+  rules: Partial<RuleKnobs> & { loginsDay?: number };
+  /** Also look for better rules on the older part and try them on the newer. */
+  tune: boolean;
+}
+
+export interface SimulationRun {
+  end: number;
+  cash: number;
+  stock: number;
+  worstDipPct: number;
+  bought: number;
+  sold: number;
+  curve: [string, number][];
+}
+
+export interface SimulationResponse {
+  source: PriceSource;
+  /** Set when there is too little history: the days there are and the days needed. */
+  tooShort: { days: number; needed: number } | null;
+  result: {
+    from: string;
+    to: string;
+    items: number;
+    gold: number;
+    cautious: SimulationRun;
+    hopeful: SimulationRun;
+    /** 'none' when nothing tried did better; null when not asked for. */
+    tuned:
+      | {
+          split: string;
+          knobs: RuleKnobs;
+          /** Each from the same gold, counting certain sales only. */
+          older: { yours: number; best: number };
+          newer: { yours: number; best: number };
+        }
+      | 'none'
+      | null;
+  } | null;
+}
+
+/** What can be simulated on. */
+export interface SimulationSources {
+  own: { days: number };
+  imported: { days: number; items: number } | null;
 }

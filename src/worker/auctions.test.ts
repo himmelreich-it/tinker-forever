@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aggregatePrices, estimateSales, type Listing, normalizeAuctions, orderBook } from './auctions.ts';
+import { aggregatePrices, estimateSales, type Listing, normalizeAuctions, orderBook, priceLevels, salesByPrice } from './auctions.ts';
 
 const l = (auctionId: number, itemId: number, quantity: number, unitPrice: number, timeLeft = 'VERY_LONG'): Listing => ({
   auctionId,
@@ -56,7 +56,7 @@ describe('normalizeAuctions on the real Forever shape', () => {
 describe('aggregatePrices', () => {
   it('gives min price, the 10% quantile price, quantity and auction count', () => {
     const book = orderBook([l(1, 7, 1, 10), l(2, 7, 9, 50), l(3, 7, 90, 80)]);
-    expect(aggregatePrices(book)).toEqual([{ itemId: 7, minPrice: 10, p10Price: 50, quantity: 100, auctions: 3 }]);
+    expect(aggregatePrices(book)).toMatchObject([{ itemId: 7, minPrice: 10, p10Price: 50, quantity: 100, auctions: 3 }]);
   });
 });
 
@@ -79,5 +79,48 @@ describe('estimateSales', () => {
   it('finds nothing when nothing changed', () => {
     const same = [l(1, 7, 5, 10)];
     expect(estimateSales(same, same)).toEqual([]);
+  });
+});
+
+describe('priceLevels', () => {
+  it('takes listings at one price together and keeps the cheapest ten prices', () => {
+    const entries = Array.from({ length: 12 }, (_, i): [number, number] => [10 + i, 1]);
+    const levels = priceLevels([[10, 4], ...entries]);
+    expect(levels).toHaveLength(10);
+    expect(levels.slice(0, 2)).toEqual([
+      [10, 5],
+      [11, 1],
+    ]);
+  });
+});
+
+describe('salesByPrice', () => {
+  const listing = (auctionId: number, quantity: number, unitPrice: number, timeLeft = 'LONG') => ({
+    auctionId,
+    itemId: 7,
+    quantity,
+    unitPrice,
+    timeLeft,
+  });
+
+  it('is certain about a listing that shrank and the cheaper ones that went before it', () => {
+    const before = [listing(1, 5, 10), listing(2, 8, 12), listing(3, 4, 15), listing(4, 9, 11, 'SHORT')];
+    expect(salesByPrice(before, [listing(2, 6, 12)]).get(7)).toEqual([
+      [15, 0, 4], // dearer: maybe cancelled
+      [12, 2, 0],
+      [10, 5, 0],
+    ]); // the one about to expire counts for nothing
+  });
+
+  it('is certain about nothing when no listing shrank', () => {
+    expect(salesByPrice([listing(1, 5, 10)], []).get(7)).toEqual([[10, 0, 5]]);
+  });
+
+  it('adds up sales beyond the eighth price at the cheapest one', () => {
+    const before = Array.from({ length: 10 }, (_, i) => listing(i, 1, 10 + i));
+    const sales = salesByPrice(before, []).get(7);
+    expect(sales).toHaveLength(8);
+    expect(sales?.[0]).toEqual([19, 0, 1]);
+    expect(sales?.at(-1)).toEqual([10, 0, 3]);
   });
 });

@@ -9,6 +9,7 @@ UI mockups for the site described in [`../tinker-forever.md`](../tinker-forever.
 | Gathering · Herbalism | `Gathering.dc.html` |
 | Materials | `Materials.dc.html` |
 | Vendor flips | `Flips.dc.html` |
+| Trader | `Trader.dc.html` |
 | Status & settings | `Status.dc.html` |
 
 `canvas.json` holds the canvas layout (where each artboard sits). `_runtime/` is what runs the pages in a browser (React plus the artifact runtime), not part of the design.

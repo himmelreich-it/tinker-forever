@@ -82,6 +82,17 @@ describe('scanHouse', () => {
     expect(silkPrices.map((p) => p.min_price)).toEqual([99, 99, 500]);
     const [sold] = await db.sql<{ sold_qty: number }[]>`select sold_qty from ah_sales_est where item_id = ${SILK}`;
     expect(sold?.sold_qty).toBe(20);
+    // For the Trader page: the price levels, and at what price the silk went (perhaps: it may have been cancelled).
+    const kept = await db.sql<{ levels: number[]; by_price: number[] | null; sales_by_price: boolean }[]>`
+      select p.levels, e.by_price, s.sales_by_price from ah_snapshots s
+      join ah_item_prices p on p.snapshot_id = s.id and p.item_id = ${SILK}
+      left join ah_sales_est e on e.snapshot_id = s.id and e.item_id = ${SILK}
+      where s.house = ${HOUSE} order by s.fetched_at`;
+    expect(kept.map((k) => [[...k.levels], k.by_price && [...k.by_price], k.sales_by_price])).toEqual([
+      [[99, 20, 500, 100], null, false],
+      [[99, 20, 500, 100], null, true],
+      [[500, 100], [99, 0, 20], true],
+    ]);
 
     // All three once when new, then again only as what a flip sells: three in the second scan, one in the third.
     expect(fake.calls.filter((c) => c.startsWith('/data/wow/item/'))).toHaveLength(7);

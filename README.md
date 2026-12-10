@@ -13,6 +13,7 @@ Design: the site plan is in [`tinker-forever.md`](tinker-forever.md), the UI moc
 - **Gathering:** for each herb, its raw AH value against its best crafted use, and where to find it.
 - **Materials:** everything the enabled professions use, with a 7-day price trend.
 - **Vendor flips:** items to buy on the AH and sell to a vendor, directly or after one craft, with optional Telegram alerts.
+- **Trader:** what is under its usual price now, what to do with what you bought, and simulations of your trading rules: a replay of past prices and a race with pretend gold. Tips need three days of hourly prices.
 - **Status:** data sources, the ForeverDB budget, enabled professions and settings.
 
 Two processes from one image: the **web server** (API and site) and the **worker**, which takes an hourly Blizzard AH snapshot, estimates sales by following single auctions between snapshots, finds flips, and syncs recipes and gathering data from ForeverDB. Everything lives in Postgres.

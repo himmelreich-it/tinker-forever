@@ -32,13 +32,14 @@ export function Money({ copper, signed = false }: { copper: number | null | unde
   );
 }
 
-export function Icon({ name }: { name: 'flask' | 'steps' | 'leaf' | 'box' | 'swap' | 'pulse' }) {
+export function Icon({ name }: { name: 'flask' | 'steps' | 'leaf' | 'box' | 'swap' | 'coins' | 'pulse' }) {
   const d = {
     flask: 'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 1.5h12A1 1 0 0 0 19 19l-5-10V3',
     steps: 'M4 20h4v-5h4v-5h4V5h4',
     leaf: 'M5 19c0-9 6-14 15-14 0 9-5 15-14 15M5 19l7-7',
     box: 'M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10',
     swap: 'M4 8h13l-3-3M20 16H7l3 3',
+    coins: 'M4 7c0-4 16-4 16 0s-16 4-16 0M4 7v5c0 4 16 4 16 0V7M4 12v5c0 4 16 4 16 0v-5',
     pulse: 'M3 12h4l3-7 4 14 3-7h4',
   }[name];
   return (

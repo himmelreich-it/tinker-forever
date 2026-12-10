@@ -583,6 +583,150 @@ table.t {
   align-items: start;
 }
 
+/* Trader ------------------------------------------------------------------- */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px 8px;
+}
+.panel-head .h {
+  margin: 0;
+}
+.h3 {
+  margin: 0 0 4px;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 15px;
+  color: var(--gold);
+}
+.item-cell > .group {
+  display: flex;
+  margin-top: 6px;
+}
+.item-cell .btn {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.sub {
+  white-space: nowrap;
+}
+.group .btn {
+  white-space: nowrap;
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+td.item-cell {
+  min-width: 200px;
+}
+.item-cell > * {
+  display: block;
+}
+.item-cell > .muted,
+.sub {
+  font-size: 12px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.amount {
+  align-items: flex-end;
+  position: sticky;
+  left: 12px;
+  width: fit-content;
+  max-width: calc(100vw - 60px);
+}
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+}
+.knob {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+}
+.knob output {
+  font-weight: 700;
+}
+.knob input,
+.knob .muted {
+  grid-column: 1 / -1;
+}
+.knob .muted {
+  font-size: 12px;
+}
+.knob-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  margin: 0;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+}
+.chart {
+  position: relative;
+  min-width: 0;
+}
+.chart svg {
+  display: block;
+  max-width: 100%;
+}
+.chart-text {
+  fill: var(--muted);
+  font-size: 12px;
+}
+.chart-key {
+  display: inline-block;
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  margin-right: 7px;
+  vertical-align: 4px;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.chart-tip {
+  position: absolute;
+  top: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--frame);
+  border-radius: 4px;
+  background: #0b0704;
+  font-size: 13px;
+  pointer-events: none;
+}
+
 @media (max-width: 1200px) {
   .split {
     grid-template-columns: minmax(0, 1fr);

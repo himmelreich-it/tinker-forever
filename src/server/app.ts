@@ -7,17 +7,36 @@ import type { Db } from '../db/client.ts';
 import type {
   FlipsResponse,
   GatheringResponse,
+  MarketSearchResponse,
   MaterialsResponse,
   Profession,
   ProfessionsResponse,
+  RaceResponse,
   RanksResponse,
   RecipesResponse,
+  SimulationResponse,
+  SimulationSources,
   StatusResponse,
+  TraderResponse,
 } from '../shared/api.ts';
+import { LIMITS } from '../shared/trading.ts';
 import { loadMarket } from './market.ts';
 import { flips, foreverdbUsageToday, gathering, loadRanks, materials, sourceStatus } from './pages.ts';
 import { dataInfo, listProfessions, recipeRows } from './queries.ts';
 import { loadSettings, mainHouse } from './settings.ts';
+import {
+  addTrade,
+  changeTrading,
+  race,
+  removeTrade,
+  searchMarket,
+  sellTrade,
+  simulate,
+  simulationSources,
+  startRace,
+  TradeError,
+  trader,
+} from './trader.ts';
 
 export interface AppOptions {
   sql: Db;
@@ -31,7 +50,42 @@ export interface AppOptions {
   foreverdbKey?: boolean;
 }
 
+/** Postgres' largest int. */
+const MAX_INT = 2_147_483_647;
 const SLUG = /^[a-z][a-z-]{1,30}$/;
+
+const within = ([min, max]: readonly [number, number]) => z.number().min(min).max(max);
+const MarkSchema = z.object({ ignored: z.boolean(), watched: z.boolean() }).partial().strict();
+/** Items a player can hide, or watch. */
+const MAX_MARKED = 200;
+
+const KnobsSchema = z
+  .object({
+    maxPerItemPct: within(LIMITS.maxPerItemPct),
+    minDropPct: within(LIMITS.minDropPct),
+    minProfitPct: within(LIMITS.minProfitPct),
+    minSalesDay: within(LIMITS.minSalesDay),
+    maxHoldDays: within(LIMITS.maxHoldDays),
+    skipFalling: z.boolean(),
+    loginsDay: within(LIMITS.loginsDay).int(),
+  })
+  .partial()
+  .strict();
+
+const TradingUpdateSchema = KnobsSchema.extend({
+  gold: within(LIMITS.gold).int().optional(),
+  reserve: within(LIMITS.reserve).int().optional(),
+}).strict();
+
+const Units = z.number().int().min(1).max(1_000_000);
+const UnitPrice = z.number().int().min(1).max(LIMITS.gold[1]);
+const TradeSchema = z
+  .object({ itemId: z.number().int().min(1).max(MAX_INT), quantity: Units, unitCost: UnitPrice, targetPrice: UnitPrice.nullable() })
+  .strict();
+const SaleSchema = z.object({ quantity: Units, unitPrice: UnitPrice }).strict();
+const StartGold = z.number().int().min(1).max(LIMITS.gold[1]);
+const RaceSchema = z.object({ gold: StartGold }).strict();
+const SimulationSchema = z.object({ source: z.enum(['own', 'imported']), gold: StartGold, rules: KnobsSchema, tune: z.boolean() }).strict();
 
 const SettingsUpdateSchema = z
   .object({
@@ -41,6 +95,7 @@ const SettingsUpdateSchema = z
       .strict()
       .optional(),
     professions: z.record(z.string().regex(SLUG), z.boolean()).optional(),
+    trading: TradingUpdateSchema.optional(),
   })
   .strict();
 
@@ -137,6 +192,7 @@ export async function buildApp({
 
     await sql.begin(async (tx) => {
       const settings = await loadSettings(tx);
+      if (update.trading) await changeTrading(tx, () => update.trading ?? {});
       if (update.ahCutPct !== undefined) await setSetting(tx, 'ah_cut_pct', update.ahCutPct);
       if (update.alerts) {
         await setSetting(tx, 'alerts', {
@@ -150,6 +206,87 @@ export async function buildApp({
       }
     });
     return reply.code(204).send();
+  });
+
+  /** The request's body as `schema` describes it; answers 400 and gives null when it isn't. */
+  async function body<T>(schema: z.ZodType<T>, value: unknown, reply: FastifyReply): Promise<T | null> {
+    const parsed = schema.safeParse(value);
+    if (parsed.success) return parsed.data;
+    await reply.code(400).send({ error: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') });
+    return null;
+  }
+  /** Make a change; what the player can't do is answered with 400 and the reason. */
+  async function change(reply: FastifyReply, make: () => Promise<void>): Promise<FastifyReply> {
+    try {
+      await make();
+    } catch (error) {
+      if (error instanceof TradeError) return reply.code(400).send({ error: error.message });
+      throw error;
+    }
+    return reply.code(204).send();
+  }
+  const tradeId = (raw: string) => (/^\d{1,15}$/.test(raw) ? Number(raw) : -1);
+
+  app.get('/api/trader', async (): Promise<TraderResponse> => trader(sql, now()));
+
+  app.get<{ Querystring: { q?: unknown } }>('/api/trader/items', async (req): Promise<MarketSearchResponse> => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 60) : '';
+    return { items: q.length < 2 ? [] : await searchMarket(sql, q, now()) };
+  });
+
+  app.put<{ Params: { id: string } }>('/api/trader/items/:id', async (req, reply) => {
+    const id = /^[1-9]\d{0,8}$/.test(req.params.id) ? Number(req.params.id) : null;
+    const as = await body(MarkSchema, req.body, reply);
+    if (!as) return reply;
+    if (id === null) return reply.code(400).send({ error: 'unknown item' });
+    const marked = (ids: number[], on: boolean | undefined) => {
+      if (on === undefined) return ids;
+      const next = ids.filter((i) => i !== id);
+      if (on && next.length >= MAX_MARKED) throw new TradeError(`no more than ${MAX_MARKED} items`);
+      return on ? [...next, id] : next;
+    };
+    return change(reply, async () => {
+      await sql.begin((tx) =>
+        changeTrading(tx, (t) => ({ ignored: marked(t.ignored, as.ignored), watched: marked(t.watched, as.watched) })),
+      );
+    });
+  });
+
+  app.post('/api/trades', async (req, reply) => {
+    const t = await body(TradeSchema, req.body, reply);
+    return t ? change(reply, () => addTrade(sql, t, now())) : reply;
+  });
+
+  app.post<{ Params: { id: string } }>('/api/trades/:id/sales', async (req, reply) => {
+    const s = await body(SaleSchema, req.body, reply);
+    return s ? change(reply, () => sellTrade(sql, tradeId(req.params.id), s.quantity, s.unitPrice, now())) : reply;
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/trades/:id', async (req, reply) =>
+    change(reply, () => removeTrade(sql, tradeId(req.params.id))),
+  );
+
+  app.get('/api/race', async (): Promise<RaceResponse> => race(sql));
+
+  app.post('/api/race', async (req, reply) => {
+    const r = await body(RaceSchema, req.body, reply);
+    return r ? change(reply, () => startRace(sql, r.gold, now())) : reply;
+  });
+
+  app.get('/api/simulate', async (): Promise<SimulationSources> => simulationSources(sql, now()));
+
+  let simulating = false;
+  app.post('/api/simulate', async (req, reply) => {
+    const r = await body(SimulationSchema, req.body, reply);
+    if (!r) return reply;
+    // It keeps the processor busy for seconds: one at a time.
+    if (simulating) return reply.code(409).send({ error: 'a simulation is already running, try again in a moment' });
+    simulating = true;
+    try {
+      return (await simulate(sql, r, now())) satisfies SimulationResponse;
+    } finally {
+      simulating = false;
+    }
   });
 
   app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'not found' }));
