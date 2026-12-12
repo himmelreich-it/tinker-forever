@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { fakeForeverDb } from '../../../test/fake-foreverdb.ts';
 import { createTestDb, type TestDb } from '../../../test/pg.ts';
 import { BudgetExhausted, ForeverDbApi, ForeverDbUnavailable } from './client.ts';
-import { currentBuild, fillVendorPrices, syncProfession } from './sync.ts';
+import { currentBuild, fillVendorPrices, syncProfession, syncVendors } from './sync.ts';
 
 let db: TestDb;
 beforeAll(async () => {
@@ -78,6 +78,38 @@ describe('ForeverDB sync', () => {
     expect(raw.map((r) => r.path)).toContain('/professions/alchemy?limit=100&offset=0');
     const [usage] = await db.sql<{ requests: number }[]>`select requests from foreverdb_usage`;
     expect(usage?.requests).toBe(fake.calls.length);
+  });
+
+  it('loads what vendors sell, once per game build, and keeps the old list when a new one is short', async () => {
+    const { client, fake } = api();
+    expect(await syncVendors(db.sql, client, 'b1')).toBe('build b1 · 2 vendors');
+    expect(fake.calls).toEqual(['/vendors?full=true&limit=100&offset=0']);
+    const rows = () => db.sql`
+      select item_id, vendor_name, zone_name, faction, price, stack, other_cost, limited_stock, source from item_vendors order by item_id, vendor_id`;
+    const loaded = await rows();
+    expect(loaded.map((r) => Object.values(r))).toEqual([
+      [2452, 'Neutral Trader', 'Westfall', null, null, 3, '4 Shiny Totem', false, 'forever'],
+      [3371, 'Glass Seller', 'Elwynn Forest', 'alliance', 35, 5, null, false, 'forever'],
+      [3371, 'Neutral Trader', 'Westfall', null, 9, 1, null, true, 'classic'],
+    ]);
+    expect(await syncVendors(db.sql, client, 'b1')).toBe('up to date (build b1)');
+
+    fake.shortVendorList = true;
+    await expect(syncVendors(db.sql, client, 'b2')).rejects.toThrow('got 2 of 52 vendors');
+    expect(await rows()).toEqual(loaded);
+
+    fake.shortVendorList = false;
+    fake.brokenVendorPage = true;
+    await expect(syncVendors(db.sql, client, 'b2')).rejects.toThrow('got 100 of 300 vendors');
+    expect(await rows()).toEqual(loaded);
+
+    // Display only: vendor stock doesn't change what anything is priced at.
+    expect(await db.sql`select 1 from items where vendor_buy is not null`).toHaveLength(0);
+  });
+
+  it('stores what a node gives besides its herb', async () => {
+    const rows = await db.sql`select n.name, b.item_id from gather_byproducts b join gather_nodes n on n.id = b.node_id`;
+    expect(rows).toEqual([{ name: 'Briarthorn', item_id: 2452 }]);
   });
 
   it('retries a load with unmapped parts next round instead of marking it done', async () => {

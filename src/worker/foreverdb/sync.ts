@@ -1,8 +1,8 @@
-import type { RankRecord, RecipeRecord } from '../../db/catalog.ts';
-import { replaceGathering, replaceRanks, replaceRecipes, upsertItems } from '../../db/catalog.ts';
+import type { RankRecord, RecipeRecord, VendorStockRecord } from '../../db/catalog.ts';
+import { replaceGathering, replaceRanks, replaceRecipes, replaceVendorStock, upsertItems } from '../../db/catalog.ts';
 import type { Db } from '../../db/client.ts';
 import type { ForeverDbApi } from './client.ts';
-import { mapGathering, mapItem, mapProfessionPage } from './mapping.ts';
+import { mapGathering, mapItem, mapProfessionPage, mapVendorPage } from './mapping.ts';
 
 const PAGE = 100;
 const MAX_PAGES = 50;
@@ -79,6 +79,43 @@ export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, b
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/**
+ * What every vendor sells, once per game build. A list that came in short
+ * throws before anything is replaced; unreadable entries are retried like a profession's.
+ */
+export async function syncVendors(sql: Db, api: ForeverDbApi, build: string | null): Promise<string> {
+  const key = 'foreverdb:vendors';
+  const [state] = await sql<{ build: string | null }[]>`select build from sync_state where key = ${key}`;
+  if (state && build && state.build === build) return `up to date (build ${build})`;
+
+  const stock: VendorStockRecord[] = [];
+  let vendors = 0;
+  let skipped = 0;
+  let total: number | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const body = await api.get('/vendors', { full: 'true', limit: PAGE, offset: page * PAGE });
+    if (!body) throw new Error('ForeverDB has no vendor list');
+    const mapped = mapVendorPage(body);
+    stock.push(...mapped.stock);
+    vendors += mapped.count;
+    skipped += mapped.skipped;
+    total = mapped.total ?? total;
+    if (mapped.count < PAGE || (total !== null && vendors >= total)) break;
+  }
+  if (stock.length === 0 || (total !== null && vendors < total)) {
+    throw new Error(
+      `got ${vendors} of ${total ?? '?'} vendors (${skipped} skipped): compare src/worker/foreverdb/mapping.ts with upstream_raw`,
+    );
+  }
+  await replaceVendorStock(sql, stock);
+  if (skipped === 0) {
+    await sql`
+      insert into sync_state (key, build, synced_at) values (${key}, ${build}, now())
+      on conflict (key) do update set build = excluded.build, synced_at = excluded.synced_at`;
+  }
+  return `build ${build ?? '?'} · ${vendors} vendors${skipped ? ` · ${skipped} skipped · incomplete, retrying next round` : ''}`;
 }
 
 /**

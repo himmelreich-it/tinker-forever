@@ -8,7 +8,7 @@ import { listProfessions } from '../server/queries.ts';
 import { loadSettings, mainHouse, type Settings } from '../server/settings.ts';
 import { BlizzardApi } from './blizzard.ts';
 import { ForeverDbApi, ForeverDbUnavailable } from './foreverdb/client.ts';
-import { currentBuild, fillVendorPrices, syncProfession } from './foreverdb/sync.ts';
+import { currentBuild, fillVendorPrices, syncProfession, syncVendors } from './foreverdb/sync.ts';
 import { runJob } from './jobs.ts';
 import { runPaperTrades } from './paper.ts';
 import { pruneHistory } from './retention.ts';
@@ -97,6 +97,11 @@ async function syncForeverDb(deps: RoundDeps, settings: Settings, log: (line: st
     // Any other failure (a mapping problem) only concerns this profession.
     if (!done.ok && done.error instanceof ForeverDbUnavailable) return;
   }
+  const vendors = await runJob(deps.sql, 'foreverdb:vendors', async () => ({
+    result: null,
+    message: await syncVendors(deps.sql, api, build.result),
+  }));
+  if (!vendors.ok && vendors.error instanceof ForeverDbUnavailable) return;
   await runJob(deps.sql, 'foreverdb:items', async () => ({
     result: null,
     message: await fillVendorPrices(deps.sql, api, VENDOR_GAPS_PER_ROUND),

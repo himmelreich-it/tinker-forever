@@ -83,6 +83,13 @@ export const LEARN_LABEL: Record<string, [string, string]> = {
   drop: ['Drop · hard', '#ff9a62'],
 };
 
+/** How our faction learns a recipe, in a few words. */
+export function learnText(r: RecipeRow): string {
+  if (!r.learn) return r.sources.length ? 'Other faction only' : 'Source unknown';
+  const label = LEARN_LABEL[r.learn.kind]?.[0].split(' · ')[0] ?? r.learn.kind;
+  return r.learn.note ? `${label} · ${r.learn.note}` : label;
+}
+
 /** How far ahead "opens soon" looks, in skill points. */
 export const SOON_POINTS = 40;
 

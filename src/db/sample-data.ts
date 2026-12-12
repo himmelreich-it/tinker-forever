@@ -11,7 +11,16 @@ import { join } from 'node:path';
 import { newPortfolio, step, stockValue } from '../domain/portfolio.ts';
 import { DAY, HOUR } from '../domain/trader.ts';
 import { PRESETS, type TradeRules } from '../shared/trading.ts';
-import { type ItemRecord, type RecipeRecord, replaceGathering, replaceRanks, replaceRecipes, setSetting, upsertItems } from './catalog.ts';
+import {
+  type ItemRecord,
+  type RecipeRecord,
+  replaceGathering,
+  replaceRanks,
+  replaceRecipes,
+  replaceVendorStock,
+  setSetting,
+  upsertItems,
+} from './catalog.ts';
 import type { Db } from './client.ts';
 import { loadHistories } from './history.ts';
 import { insertAggregatedSnapshot } from './market-write.ts';
@@ -496,7 +505,7 @@ function reagentId(ref: string | number): number {
 /** Every table that holds fetched or derived data (not settings or professions). */
 async function clearData(sql: Db): Promise<void> {
   await sql`truncate ah_snapshots, ah_auctions, alert_state, job_runs, items, recipes, gather_nodes,
-    gather_best_zones, profession_ranks, upstream_raw, sync_state, foreverdb_usage, trades, trade_sales, paper_portfolios, paper_values,
+    gather_best_zones, profession_ranks, item_vendors, upstream_raw, sync_state, foreverdb_usage, trades, trade_sales, paper_portfolios, paper_values,
     imported_prices restart identity cascade`;
 }
 
@@ -576,6 +585,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
       name,
       itemId: herb(name),
       skill,
+      alsoGives: name === 'Mageroyal' || name === 'Briarthorn' ? [herb('Swiftthistle')] : [],
       zones: zones.map(([zoneName, count]) => ({ zoneId: ZONES[zoneName] ?? null, zoneName, count, source: 'classic' as const })),
     })),
     [
@@ -585,6 +595,42 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
       { minSkill: 170, maxSkill: 230, zones: ['Arathi Highlands', 'Stranglethorn'], nodes: ['Liferoot', 'Fadeleaf', 'Goldthorn'] },
     ],
   );
+
+  const vial = { stack: 5, otherCost: null, limitedStock: false, source: 'forever' as const };
+  await replaceVendorStock(sql, [
+    {
+      ...vial,
+      itemId: EMPTY_VIAL,
+      vendorId: 1,
+      vendorName: 'Mara Glassblower',
+      zoneName: 'Stormwind City',
+      faction: 'alliance',
+      price: 100,
+    },
+    { ...vial, itemId: EMPTY_VIAL, vendorId: 2, vendorName: 'Tobin Corkwell', zoneName: 'Ironforge', faction: 'alliance', price: 100 },
+    { ...vial, itemId: EMPTY_VIAL, vendorId: 3, vendorName: 'Zuljara', zoneName: 'Orgrimmar', faction: 'horde', price: 100 },
+    {
+      ...vial,
+      itemId: LEADED_VIAL,
+      vendorId: 1,
+      vendorName: 'Mara Glassblower',
+      zoneName: 'Stormwind City',
+      faction: 'alliance',
+      price: 900,
+    },
+    {
+      ...vial,
+      itemId: LEADED_VIAL,
+      vendorId: 4,
+      vendorName: 'Old Penfeld',
+      zoneName: 'Booty Bay',
+      faction: null,
+      price: 180,
+      stack: 1,
+      limitedStock: true,
+      source: 'classic',
+    },
+  ]);
 
   // A week of hourly snapshots, the newest 12 minutes before `now`.
   const market: [number, number, number, number][] = [

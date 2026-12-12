@@ -7,7 +7,15 @@
  * value the response leaves out stays null rather than being guessed.
  */
 import { z } from 'zod';
-import type { BestZonesRecord, GatherNodeRecord, ItemRecord, RankRecord, RecipeRecord, RecipeSourceRecord } from '../../db/catalog.ts';
+import type {
+  BestZonesRecord,
+  GatherNodeRecord,
+  ItemRecord,
+  RankRecord,
+  RecipeRecord,
+  RecipeSourceRecord,
+  VendorStockRecord,
+} from '../../db/catalog.ts';
 import type { Faction, ValueSource } from '../../shared/api.ts';
 
 const QUALITY: Record<string, number> = { Poor: 0, Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 };
@@ -209,6 +217,7 @@ const Node = z.object({
   name: z.string(),
   skill: z.number(),
   item: z.object({ itemId: z.number(), name: z.string().nullish() }).nullish(),
+  alsoGives: z.array(z.object({ itemId: z.number() })).nullish(),
 });
 const Zone = z.object({
   mapId: z.number().nullish(),
@@ -257,6 +266,7 @@ export function mapGathering(body: unknown): MappedGathering {
       name: n.data.name,
       itemId: n.data.item?.itemId ?? null,
       skill: n.data.skill,
+      alsoGives: (n.data.alsoGives ?? []).map((g) => g.itemId),
       zones: zones.flatMap((z) =>
         z.nodes
           .filter((zn) => zn.name === n.data.name)
@@ -284,6 +294,73 @@ export function mapGathering(body: unknown): MappedGathering {
     bestZones.push({ minSkill: b.data.fromSkill, maxSkill: b.data.toSkill, zones: [...names], nodes: inRange });
   }
   return { nodes, bestZones, skipped };
+}
+
+// --- Vendors --------------------------------------------------------------------
+
+const VendorList = z.object({
+  data: z.array(z.unknown()),
+  meta: z.object({ total: z.number().nullish() }).partial().nullish(),
+});
+const VendorEntry = z.object({
+  id: z.number(),
+  name: z.string(),
+  side: z.string().nullish(),
+  zone: z.string().nullish(),
+  sells: z.array(z.unknown()),
+});
+const VendorLine = z.object({
+  itemId: z.number(),
+  price: z.number().nullish(),
+  stack: z.number().int().positive().nullish(),
+  limited: z.boolean().nullish(),
+  seenInForever: z.boolean().nullish(),
+  costs: z.array(z.object({ name: z.string().nullish(), amount: z.number().nullish() })).nullish(),
+});
+
+export interface MappedVendors {
+  stock: VendorStockRecord[];
+  /** Vendors on this page, readable or not. */
+  count: number;
+  skipped: number;
+  total: number | null;
+}
+
+/** One page of GET /vendors?full=true: everything each vendor sells. */
+export function mapVendorPage(body: unknown): MappedVendors {
+  const page = VendorList.safeParse(body);
+  if (!page.success) return { stock: [], count: 0, skipped: 1, total: null };
+  const stock: VendorStockRecord[] = [];
+  let skipped = 0;
+  for (const raw of page.data.data) {
+    const v = VendorEntry.safeParse(raw);
+    if (!v.success) {
+      skipped++;
+      continue;
+    }
+    for (const rawLine of v.data.sells) {
+      const l = VendorLine.safeParse(rawLine);
+      if (!l.success) {
+        skipped++;
+        continue;
+      }
+      const other = (l.data.costs ?? []).map((c) => `${c.amount ?? '?'} ${c.name ?? 'other currency'}`).join(', ');
+      stock.push({
+        itemId: l.data.itemId,
+        vendorId: v.data.id,
+        vendorName: v.data.name,
+        zoneName: v.data.zone ?? null,
+        faction: factionOf(v.data.side),
+        // A price of 0 means it isn't known, or is paid another way.
+        price: l.data.price ? Math.round(l.data.price) : null,
+        stack: l.data.stack ?? 1,
+        otherCost: other || null,
+        limitedStock: !!l.data.limited,
+        source: l.data.seenInForever ? 'forever' : 'classic',
+      });
+    }
+  }
+  return { stock, count: page.data.data.length, skipped, total: page.data.meta?.total ?? null };
 }
 
 // --- Items ----------------------------------------------------------------------

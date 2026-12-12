@@ -33,6 +33,83 @@ test('by skill level: ranks, what to make now, what opens next', async ({ page }
   await expect(page.getByLabel('Skill up to')).toHaveValue('60');
 });
 
+test('skill track: a pin shows its recipe on hover and focus, and opens its page', async ({ page }) => {
+  await page.goto('/skills/alchemy');
+  const pin = page.getByRole('link', { name: 'Elixir of Wisdom, learnable at 90' });
+  const card = page.getByRole('tooltip');
+  await expect(card).toHaveCount(0);
+
+  await pin.hover();
+  await expect(card).toContainText('Elixir of Wisdom');
+  await expect(card).toContainText('Profit on the AH');
+  await expect(card).toContainText('Mageroyal');
+  await expectNoSidewaysScroll(page);
+  await page.screenshot({ path: `test-results/screens/skills-hover.${test.info().project.name}.png` });
+  await expectAccessible(page);
+
+  // Escape puts it away, and so does moving off; keyboard focus shows it too.
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await pin.focus();
+  await expect(card).toContainText('Elixir of Wisdom');
+  await pin.blur();
+  await expect(card).toHaveCount(0);
+
+  // The cards at both ends of the track stay inside the page.
+  for (const end of ['first', 'last'] as const) {
+    await page.locator('.pin')[end]().focus();
+    await expect(card).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  }
+
+  await pin.click();
+  await expect(page).toHaveURL(/\/recipes\/alchemy\/\d+$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Elixir of Wisdom' })).toBeVisible();
+});
+
+test('recipe page: what it makes, and where every ingredient comes from', async ({ page }) => {
+  await page.goto('/recipes/alchemy');
+  await page.locator('tbody').getByRole('link', { name: 'Minor Healing Potion', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Minor Healing Potion' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Summary' })).toContainText('14s 80c');
+
+  const item = (name: string) => page.getByRole('listitem', { name, exact: true });
+  await expect(item('Peacebloom')).toContainText('Gather at skill 1');
+  await expect(item('Peacebloom')).toContainText('Elwynn Forest');
+  await expect(item('Peacebloom')).toContainText('310 listed');
+  const vial = item('Empty Vial');
+  await expect(vial).toContainText('Mara Glassblower, Stormwind City');
+  await expect(vial).toContainText('for 5');
+  await expect(vial).not.toContainText('Zuljara'); // Horde only
+  await expect(page.getByRole('region', { name: 'How to learn it' })).toContainText('Trainer');
+
+  await expectNoSidewaysScroll(page);
+  await screenshot(page, 'recipe');
+  await expectAccessible(page);
+
+  await page.getByRole('link', { name: 'All Alchemy recipes' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Alchemy', exact: true })).toBeVisible();
+
+  // From one recipe to the one that makes its ingredient, and back out with the browser's button.
+  await page.locator('tbody').getByRole('link', { name: 'Lesser Healing Potion', exact: true }).click();
+  await item('Minor Healing Potion').getByRole('link', { name: 'Minor Healing Potion' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Minor Healing Potion' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Lesser Healing Potion' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Alchemy', exact: true })).toBeVisible();
+
+  // A herb only found as a by-product says which node to look for.
+  await page.goto('/materials');
+  await page
+    .locator('tbody tr')
+    .filter({ has: page.getByText('Swiftthistle', { exact: true }) })
+    .getByRole('link')
+    .first()
+    .click();
+  await expect(item('Swiftthistle')).toContainText('Sometimes from Mageroyal');
+});
+
 test('gathering: raw value against the best crafted use, and where to find it', async ({ page }) => {
   await page.goto('/gathering/herbalism');
   await expect(page.getByRole('heading', { level: 1, name: 'Herbalism' })).toBeVisible();

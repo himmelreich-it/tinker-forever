@@ -1,11 +1,13 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId } from 'react';
 import { Link, useParams } from 'react-router';
-import type { RanksResponse, RecipeRow, RecipesResponse } from '../../../src/shared/api.ts';
+import type { RanksResponse, RecipesResponse } from '../../../src/shared/api.ts';
 import { skillColour } from '../../../src/shared/skill.ts';
 import { useApi } from '../api.ts';
 import { MAX_SKILL, useSkill } from '../skill.ts';
 import { approxPerDay, ClassicTag, DataBanner, Failed, Loading, Money } from '../ui.tsx';
-import { LEARN_LABEL, makeNow, nextStep, opensSoon, SOON_POINTS } from './recipes-logic.ts';
+import { PinChart } from './PinChart.tsx';
+import { RecipeLink } from './RecipeLink.tsx';
+import { learnText, makeNow, nextStep, opensSoon, SOON_POINTS } from './recipes-logic.ts';
 
 const COLOUR = {
   orange: 'var(--orange)',
@@ -15,18 +17,6 @@ const COLOUR = {
   unlearnable: '#8c8c8c',
   unknown: '#8c8c8c',
 } as const;
-
-/** Pin colour: clearly profitable, about break-even (fine for skill-ups), or losing gold. */
-function profitColour(p: number | null): string {
-  if (p === null) return '#8c8c8c';
-  return p > 5000 ? 'var(--pos)' : p > 0 ? '#f2d43a' : 'var(--neg)';
-}
-
-function learnText(r: RecipeRow): string {
-  if (!r.learn) return r.sources.length ? 'Other faction only' : 'Source unknown';
-  const label = LEARN_LABEL[r.learn.kind]?.[0].split(' · ')[0] ?? r.learn.kind;
-  return r.learn.note ? `${label} · ${r.learn.note}` : label;
-}
 
 export function SkillLevels() {
   const { slug = 'alchemy' } = useParams();
@@ -96,7 +86,7 @@ export function SkillLevels() {
           {ranks.data.ranks.length === 0 ? <p className="muted">No rank data yet.</p> : null}
         </div>
 
-        <PinChart rows={rows} skill={skill} />
+        <PinChart rows={rows} skill={skill} profession={slug} />
         <div className="muted" style={{ display: 'flex', flexWrap: 'wrap', gap: 18, fontSize: 12 }}>
           <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
             <span className="dot" style={{ background: 'var(--pos)' }} />
@@ -127,7 +117,11 @@ export function SkillLevels() {
               <div className="row" key={r.id}>
                 <span className="dot" style={{ background: COLOUR[c] }} title={`${c} at your skill`} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 700 }}>{r.name}</div>
+                  <div style={{ fontWeight: 700 }}>
+                    <RecipeLink profession={slug} id={r.id}>
+                      {r.name}
+                    </RecipeLink>
+                  </div>
                   <div className="muted" style={{ fontSize: 12 }}>
                     {approxPerDay(r.soldPerDay)}/day · {c} skill-ups
                   </div>
@@ -152,7 +146,11 @@ export function SkillLevels() {
                 {r.skill.orange}
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700 }}>{r.name}</div>
+                <div style={{ fontWeight: 700 }}>
+                  <RecipeLink profession={slug} id={r.id}>
+                    {r.name}
+                  </RecipeLink>
+                </div>
                 <div className="muted" style={{ fontSize: 12 }}>
                   {learnText(r)}
                 </div>
@@ -169,7 +167,11 @@ export function SkillLevels() {
           </h2>
           {next ? (
             <>
-              <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--title)' }}>{next.name}</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--title)' }}>
+                <RecipeLink profession={slug} id={next.id}>
+                  {next.name}
+                </RecipeLink>
+              </div>
               <div className="muted" style={{ fontSize: 13 }}>
                 Best profit × daily sales among recipes you reach within {SOON_POINTS} points.
               </div>
@@ -193,97 +195,5 @@ export function SkillLevels() {
         </section>
       </div>
     </>
-  );
-}
-
-const MIN_PIN_ROWS = 4;
-const ROW_H = 30;
-
-/** Width of an element, following resizes. */
-function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, width];
-}
-
-/**
- * Recipes on a 1–300 line at the skill they become learnable. Labels are laid
- * out greedily over a few rows so neighbours don't overlap, and kept inside the box.
- */
-function PinChart({ rows, skill }: { rows: RecipeRow[]; skill: number }) {
-  const [ref, width] = useWidth();
-  const x = (s: number) => (Math.max(1, Math.min(MAX_SKILL, s)) / MAX_SKILL) * width;
-  const rowEnd: number[] = [];
-  const pins = rows
-    .flatMap((r) => (r.skill.orange === null ? [] : [{ r, learn: r.skill.orange }]))
-    .sort((a, b) => a.learn - b.learn)
-    .map(({ r, learn }) => {
-      const label = r.name.replace(/ Potion$/, '');
-      const labelW = label.length * 6.6 + 8;
-      const at = x(learn);
-      const left = Math.max(0, Math.min(width - labelW, at - labelW / 2));
-      // First row with room; a new row when none has (narrow screens get a taller chart).
-      let row = rowEnd.findIndex((end) => left > end + 8);
-      if (row < 0) row = rowEnd.push(Number.NEGATIVE_INFINITY) - 1;
-      rowEnd[row] = left + labelW;
-      return { r, learn, label, at, left, row };
-    });
-  const track = Math.max(MIN_PIN_ROWS, rowEnd.length) * ROW_H + 10;
-  return (
-    <div
-      ref={ref}
-      style={{ position: 'relative', height: track + 36, margin: '0 8px' }}
-      role="img"
-      aria-label={`Recipes placed by the skill at which they become learnable; you are at ${skill}`}
-    >
-      <div style={{ position: 'absolute', left: 0, right: 0, top: track, height: 4, background: 'var(--line-strong)', borderRadius: 2 }} />
-      <div style={{ position: 'absolute', left: 0, width: x(skill), top: track, height: 4, background: '#d4a843', borderRadius: 2 }} />
-      {width > 0
-        ? pins.map(({ r, learn, label, at, left, row }) => (
-            <div key={r.id} title={`${r.name} · learn at ${learn}`} style={{ opacity: learn > skill ? 0.75 : 1 }}>
-              <span style={{ position: 'absolute', left, top: row * ROW_H, fontSize: 11, whiteSpace: 'nowrap', color: 'var(--text)' }}>
-                {label}
-              </span>
-              <span
-                style={{
-                  position: 'absolute',
-                  left: at - 0.5,
-                  top: row * ROW_H + 16,
-                  width: 1,
-                  height: track - row * ROW_H - 16,
-                  background: '#3c2c14',
-                }}
-              />
-              <span
-                className="dot"
-                style={{ position: 'absolute', left: at - 5, top: row * ROW_H + 15, background: profitColour(r.profitAh) }}
-              />
-            </div>
-          ))
-        : null}
-      <div style={{ position: 'absolute', left: x(skill) - 9, top: track - 20 }}>
-        <svg width="18" height="32" viewBox="0 0 18 32" aria-hidden="true">
-          <path d="M9 2l7 9-7 9-7-9z" fill="#ffd75e" stroke="#000" />
-          <path d="M9 20v12" stroke="#ffd75e" strokeWidth="2" />
-        </svg>
-      </div>
-      <div
-        className="muted"
-        style={{ position: 'absolute', left: 0, right: 0, top: track + 14, display: 'flex', justifyContent: 'space-between', fontSize: 12 }}
-      >
-        <span>1</span>
-        <span>75</span>
-        <span>150</span>
-        <span>225</span>
-        <span>300</span>
-      </div>
-    </div>
   );
 }

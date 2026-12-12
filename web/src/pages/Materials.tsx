@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Material, MaterialKind, MaterialsResponse } from '../../../src/shared/api.ts';
 import { useApi } from '../api.ts';
 import { approxPerDay, DataBanner, Failed, Loading, Money, ScrollBox, SnapshotLine } from '../ui.tsx';
+import { RecipeLink } from './RecipeLink.tsx';
 
 const KINDS: ['all' | MaterialKind, string][] = [
   ['all', 'All'],
@@ -119,7 +120,15 @@ export function Materials() {
                   </td>
                   <td className="num">{approxPerDay(m.soldPerDay)}</td>
                   <td style={{ fontSize: 13, minWidth: 200 }}>
-                    {m.usedIn.map((u) => u.name).join(', ') || <span className="muted">gathered only</span>}
+                    {m.usedIn.map((u, i) => (
+                      <span key={u.recipeId}>
+                        {i ? ', ' : ''}
+                        <RecipeLink profession={u.profession} id={u.recipeId}>
+                          {u.name}
+                        </RecipeLink>
+                      </span>
+                    ))}
+                    {m.usedIn.length === 0 ? <span className="muted">gathered only</span> : null}
                   </td>
                 </tr>
               ))}

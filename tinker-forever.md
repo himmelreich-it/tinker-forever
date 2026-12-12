@@ -31,6 +31,9 @@ The same data laid out along the skill range: what becomes available at each ran
 
 Filling in your current skill per profession narrows everything to what you can do now, and shows what opens up soon.
 
+### Per recipe: the recipe page
+Every recipe name, and every pin on the skill track, opens the recipe's own page: cost, profit, how to learn it, and where to get each ingredient. That means which zones it is gathered in, which vendors of our faction sell it, which recipe makes it, and what it costs on the AH. Creature drops aren't covered: ForeverDB has no lookup from item to creature, so loading them takes a request per creature (about 4,200).
+
 ### Gathering professions
 Herbalism has hardly any recipes. Its view is about what you can gather at which skill, where, and what those herbs are worth and how well they sell. It links to Alchemy: for each herb, compare selling it raw with crafting it yourself.
 
@@ -105,7 +108,7 @@ Two containers from one image, so a slow or failing fetch never holds up the web
 
 - **ForeverDB terms:** whether a key is fine for a tailnet-only site. To ask ForeverDB.
 - **Skinning and fishing:** ForeverDB's gathering data for these lists beasts and fishing pools, not nodes; the sync doesn't read it yet.
-- **Vendor buy prices:** reagents a vendor sells (vials, thread) are priced at the AH for now; ForeverDB's vendor lists aren't synced yet.
+- **Vendor buy prices:** reagents a vendor sells (vials, thread) are priced at the AH for now; ForeverDB's vendor lists are synced, but only shown on the recipe page. Using them for prices would also change the flips and their alerts.
 - **Deposit:** whether the 1 copper minimum is live. Check in game.
 
 ## Decided

@@ -14,6 +14,10 @@ export interface FakeForeverDb {
   brokenRecipe: boolean;
   /** Herbalism nodes in a shape the mapping doesn't know. */
   unknownGatheringShape: boolean;
+  /** A full first page of vendors, then one in a shape the mapping doesn't know. */
+  brokenVendorPage: boolean;
+  /** Claim more vendors than the list holds. */
+  shortVendorList: boolean;
   /** Item ids ForeverDB answers 404 for. */
   missingItems: Set<number>;
   /** Item ids ForeverDB has no sell price for. */
@@ -148,11 +152,47 @@ const rank = (name: string, maxSkill: number, trainerCost: number) => ({
   },
 });
 
+const sells = (itemId: number, price: number, stack: number, over: Record<string, unknown> = {}) => ({
+  itemId,
+  name: 'Some item',
+  price,
+  stack,
+  pricePerItem: price / stack,
+  limited: false,
+  limitedStockCount: null,
+  classicData: false,
+  seenInForever: true,
+  notEveryoneSees: false,
+  ...over,
+});
+const VENDORS = [
+  {
+    id: 11,
+    name: 'Glass Seller',
+    title: 'Supplies',
+    side: 'Alliance',
+    zone: 'Elwynn Forest',
+    seenInForever: true,
+    sells: [sells(3371, 35, 5)],
+  },
+  {
+    id: 12,
+    name: 'Neutral Trader',
+    side: 'both',
+    zone: 'Westfall',
+    seenInForever: true,
+    sells: [
+      sells(3371, 9, 1, { limited: true, limitedStockCount: 2, classicData: true, seenInForever: false }),
+      sells(2452, 0, 3, { costs: [{ type: 'item', id: 5, name: 'Shiny Totem', amount: 4 }] }),
+    ],
+  },
+];
+
 const herb = (name: string, skill: number, itemId: number) => ({
   name,
   skill,
   item: { itemId, name },
-  alsoGives: [],
+  alsoGives: name === 'Briarthorn' ? [{ itemId: 2452, name: 'Swiftthistle' }] : [],
   spawnPoints: 500,
   spotsSeenInForever: 10,
   topZones: [],
@@ -165,6 +205,8 @@ export function fakeForeverDb(): FakeForeverDb {
     rateLimited: 0,
     brokenRecipe: false,
     unknownGatheringShape: false,
+    shortVendorList: false,
+    brokenVendorPage: false,
     missingItems: new Set(),
     priceless: new Set(),
     fetch: (async (input: string | URL, init?: RequestInit) => {
@@ -227,6 +269,15 @@ export function fakeForeverDb(): FakeForeverDb {
           },
           meta,
         });
+      }
+      if (path === '/vendors' && fake.brokenVendorPage) {
+        if (Number(url.searchParams.get('offset')) > 0) return json({ oops: true });
+        const full = Array.from({ length: 100 }, (_, i) => ({ ...VENDORS[0], id: 1000 + i }));
+        return json({ data: full, meta: { ...meta, total: 300 } });
+      }
+      if (path === '/vendors') {
+        const total = VENDORS.length + (fake.shortVendorList ? 50 : 0);
+        return json({ data: VENDORS, meta: { ...meta, total, limit: 100, offset: 0 } });
       }
       const item = /^\/items\/(\d+)$/.exec(path);
       if (item && fake.missingItems.has(Number(item[1]))) return json({ error: 'not_found' }, 404);
