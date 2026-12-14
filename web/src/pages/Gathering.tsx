@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
-import type { GatheringResponse, GatherNode } from '../../../src/shared/api.ts';
+import { Link, NavLink, useParams } from 'react-router';
+import type { GatheringResponse, GatherNode, GatherZone } from '../../../src/shared/api.ts';
+import { formatChance } from '../../../src/shared/gathering.ts';
 import { useApi } from '../api.ts';
+import { useProfessions } from '../Layout.tsx';
 import { useSkill } from '../skill.ts';
 import { approxPerDay, ClassicTag, DataBanner, Failed, Icon, Loading, Money, ScrollBox, SnapshotLine } from '../ui.tsx';
 import { RecipeLink } from './RecipeLink.tsx';
@@ -22,8 +24,34 @@ const VERDICT: Record<NonNullable<GatherNode['verdict']>, [string, string]> = {
   even: ['About even', '#cdbd99'],
 };
 
+/** What a zone has of it: spawn points of a node, or a fish's catch chance. */
+const amount = (z: GatherZone) => z.chance ?? z.count;
+
 export function Gathering() {
   const { slug = 'herbalism' } = useParams();
+  const { gathering } = useProfessions();
+  return (
+    <>
+      {gathering.length > 1 ? (
+        <nav aria-label="Profession" className="group">
+          {gathering.map((p) => (
+            <NavLink
+              key={p.slug}
+              to={`/gathering/${p.slug}`}
+              className="btn"
+              style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+            >
+              {p.name}
+            </NavLink>
+          ))}
+        </nav>
+      ) : null}
+      <GatheringView key={slug} slug={slug} />
+    </>
+  );
+}
+
+function GatheringView({ slug }: { slug: string }) {
   const [res] = useApi<GatheringResponse>(`/api/gathering/${slug}`);
   const [skill, setSkill] = useSkill(slug);
   const [picked, setPicked] = useState<string | null>(null);
@@ -31,8 +59,9 @@ export function Gathering() {
   if (res.state === 'loading') return <Loading />;
   if (res.state === 'error') return <Failed message={res.message} />;
   const { profession, nodes, bestZones, data } = res.data;
+  const fishing = profession.slug === 'fishing';
   const current = nodes.find((n) => n.name === picked) ?? nodes.find((n) => skill >= n.skill && n.verdict === 'craft') ?? nodes[0];
-  const maxCount = Math.max(1, ...(current?.zones.map((z) => z.count) ?? []));
+  const maxAmount = Math.max(1, ...(current?.zones.map(amount) ?? []));
 
   return (
     <>
@@ -54,7 +83,7 @@ export function Gathering() {
             <table className="t sticky-first">
               <thead>
                 <tr>
-                  <th scope="col">{profession.slug === 'herbalism' ? 'Herb' : 'Node'}</th>
+                  <th scope="col">{profession.slug === 'herbalism' ? 'Herb' : fishing ? 'Fish' : 'Node'}</th>
                   <th scope="col">Skill</th>
                   <th scope="col" className="num">
                     AH raw
@@ -160,19 +189,36 @@ export function Gathering() {
                 <li key={z.zoneName}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
                     <span>{z.zoneName}</span>
-                    <span className="muted">
-                      {z.count} nodes{z.source === 'classic' ? <ClassicTag /> : null}
-                    </span>
+                    {z.chance === null ? (
+                      <span className="muted">
+                        {z.count} nodes{z.source === 'classic' ? <ClassicTag /> : null}
+                      </span>
+                    ) : (
+                      <span className="muted">
+                        {formatChance(z.chance)} of catches
+                        <ClassicTag />
+                        {z.count ? ` · ${z.count} caught` : ''}
+                      </span>
+                    )}
                   </div>
                   <div style={{ height: 8, background: '#0b0704', borderRadius: 2, marginTop: 4 }}>
-                    <div style={{ height: 8, borderRadius: 2, background: '#4e8a35', width: `${(z.count / maxCount) * 100}%` }} />
+                    <div style={{ height: 8, borderRadius: 2, background: '#4e8a35', width: `${(amount(z) / maxAmount) * 100}%` }} />
                   </div>
                 </li>
               ))}
             </ul>
             {current.zones.length === 0 ? <p className="muted">No zone data.</p> : null}
             <div className="muted" style={{ fontSize: 12 }}>
-              <ClassicTag /> Spawn counts are Classic data until addons have seen them in Forever. No coordinates or faction.
+              {fishing ? (
+                <>
+                  <ClassicTag /> Catch chances are Classic data; caught is what players' addons recorded in Forever. Skill is the lowest
+                  zone skill it's caught at.
+                </>
+              ) : (
+                <>
+                  <ClassicTag /> Spawn counts are Classic data until addons have seen them in Forever. No coordinates or faction.
+                </>
+              )}
             </div>
             <div style={{ borderTop: '1px solid var(--line-strong)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div className="cz" style={{ color: 'var(--gold)' }}>

@@ -117,7 +117,8 @@ export interface GatherNodeRecord {
   name: string;
   itemId: number | null;
   skill: number;
-  zones: { zoneId: number | null; zoneName: string; count: number; source: ValueSource }[];
+  /** For a fish, `count` is what players caught there and `chance` the Classic catch chance (percent). */
+  zones: { zoneId: number | null; zoneName: string; count: number; source: ValueSource; chance?: number | null }[];
   /** Items the node also gives now and then. */
   alsoGives?: number[];
 }
@@ -144,8 +145,8 @@ export async function replaceGathering(
         values (${profession}, ${n.name}, ${n.itemId}, ${n.skill}) returning id`;
       for (const z of n.zones) {
         await tx`
-          insert into gather_zone_counts (node_id, zone_id, zone_name, count, count_source)
-          values (${row?.id ?? 0}, ${z.zoneId}, ${z.zoneName}, ${z.count}, ${z.source})`;
+          insert into gather_zone_counts (node_id, zone_id, zone_name, count, count_source, chance)
+          values (${row?.id ?? 0}, ${z.zoneId}, ${z.zoneName}, ${z.count}, ${z.source}, ${z.chance ?? null})`;
       }
       for (const item of new Set(n.alsoGives)) {
         await tx`insert into gather_byproducts (node_id, item_id) values (${row?.id ?? 0}, ${item})`;

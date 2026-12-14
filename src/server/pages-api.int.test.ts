@@ -53,10 +53,28 @@ describe('sample data through the API', () => {
     expect(body.nodes).toHaveLength(13);
     expect(body.bestZones).toHaveLength(4);
     const briar = body.nodes.find((n) => n.name === 'Briarthorn');
-    expect(briar?.zones[0]).toEqual({ zoneId: 1436, zoneName: 'Westfall', count: 264, source: 'classic' });
+    expect(briar?.zones[0]).toEqual({ zoneId: 1436, zoneName: 'Westfall', count: 264, source: 'classic', chance: null });
     expect(briar?.bestUse?.profession).toBe('alchemy');
     expect(briar?.verdict).toBe('craft');
     expect((await app.inject('/api/gathering/alchemy')).statusCode).toBe(404);
+  });
+
+  it('serves fishing as gathering: fish with their catch chance per zone, most likely first', async () => {
+    const body = await get<GatheringResponse>('/api/gathering/fishing');
+    expect(body.nodes.map((n) => [n.name, n.skill])).toEqual([
+      ['Raw Brilliant Smallfish', 1],
+      ['Raw Longjaw Mud Snapper', 1],
+      ['Raw Slitherskin Mackerel', 1],
+      ['Raw Bristle Whisker Catfish', 55],
+    ]);
+    const catfish = body.nodes.find((n) => n.name === 'Raw Bristle Whisker Catfish');
+    expect(catfish?.zones.map((z) => [z.zoneName, z.chance, z.count])).toEqual([
+      ['Wetlands', 63.35, 120],
+      ['Westfall', 40, 14],
+      ['Hillsbrad Foothills', 0.4, 0],
+    ]);
+    expect(catfish?.ahPrice).toBe(420);
+    expect((await app.inject('/api/gathering/cooking')).statusCode).toBe(404);
   });
 
   it('lists materials with where they are cheapest, a trend and their uses', async () => {

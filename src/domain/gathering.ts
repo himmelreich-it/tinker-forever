@@ -53,7 +53,7 @@ export function gatherRows(
       ahNet,
       soldPerDay: m?.soldPerDay ?? null,
       listed: m ? m.quantity : options.hasSnapshot && n.itemId !== null ? 0 : null,
-      zones: [...n.zones].sort((a, b) => b.count - a.count),
+      zones: [...n.zones].sort((a, b) => (b.chance ?? b.count) - (a.chance ?? a.count)),
       bestUse,
       verdict,
     };

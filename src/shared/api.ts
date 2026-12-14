@@ -164,8 +164,11 @@ export interface RanksResponse {
 export interface GatherZone {
   zoneId: number | null;
   zoneName: string;
+  /** Spawn points of a node; for a fish, what players caught there. */
   count: number;
   source: ValueSource;
+  /** Fish only: the Classic chance, in percent, that a cast here gives it. */
+  chance: number | null;
 }
 
 export interface GatherNode {

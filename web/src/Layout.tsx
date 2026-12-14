@@ -1,13 +1,14 @@
 import { NavLink, Outlet } from 'react-router';
 import type { ProfessionsResponse } from '../../src/shared/api.ts';
+import { isGathering } from '../../src/shared/gathering.ts';
 import { useApi } from './api.ts';
 import { Icon } from './ui.tsx';
 
 export function useProfessions() {
   const [res] = useApi<ProfessionsResponse>('/api/professions');
   const professions = res.state === 'ok' ? res.data.professions : [];
-  const crafting = professions.filter((p) => p.enabled && p.kind !== 'gathering');
-  const gathering = professions.filter((p) => p.enabled && p.kind === 'gathering');
+  const crafting = professions.filter((p) => p.enabled && !isGathering(p));
+  const gathering = professions.filter((p) => p.enabled && isGathering(p));
   return { res, professions, crafting, gathering };
 }
 

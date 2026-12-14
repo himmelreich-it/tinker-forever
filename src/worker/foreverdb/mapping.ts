@@ -2,7 +2,7 @@
  * ForeverDB responses → the normalized catalogue (src/db/catalog.ts).
  *
  * Checked against real responses of game build 1.60.1 (December 2026):
- * /professions/{slug}, /gathering/herbalism and /items/{id}. Shapes are
+ * /professions/{slug}, /gathering/herbalism, /gathering/fishing and /items/{id}. Shapes are
  * validated with zod; an entry that doesn't fit is counted as skipped, and a
  * value the response leaves out stays null rather than being guessed.
  */
@@ -292,6 +292,80 @@ export function mapGathering(body: unknown): MappedGathering {
       .slice(0, BEST_ZONE_NODES)
       .map((n) => n.name);
     bestZones.push({ minSkill: b.data.fromSkill, maxSkill: b.data.toSkill, zones: [...names], nodes: inRange });
+  }
+  return { nodes, bestZones, skipped };
+}
+
+// --- Fishing --------------------------------------------------------------------
+
+const Fishing = z.object({
+  data: z.object({ zones: z.array(z.unknown()), bestZones: z.array(z.unknown()).nullish() }),
+});
+const Water = z.object({
+  name: z.string(),
+  mapId: z.number().nullish(),
+  /** The zone's fishing skill; below 0 means any skill will do. */
+  skill: z.number().nullish(),
+  loot: z.array(z.object({ itemId: z.number(), name: z.string(), chance: z.number() })),
+  caughtInForever: z.array(z.object({ itemId: z.number(), count: z.number() })).nullish(),
+});
+
+/** A catch rarer than this everywhere (potions, chests, trophy fish) isn't listed. */
+const MIN_CHANCE = 1;
+
+/**
+ * GET /gathering/fishing: per zone, its fishing skill and what its water gives.
+ * Turned around into one entry per fish: the lowest zone skill it's caught at
+ * (at least 1), and per zone its Classic catch chance and what players caught
+ * there in Forever. A zone without a skill (no water) is left out.
+ */
+export function mapFishing(body: unknown): MappedGathering {
+  const parsed = Fishing.safeParse(body);
+  if (!parsed.success) return { nodes: [], bestZones: [], skipped: 1 };
+  let skipped = 0;
+
+  const fish = new Map<number, GatherNodeRecord & { best: number }>();
+  for (const raw of parsed.data.data.zones) {
+    const w = Water.safeParse(raw);
+    if (!w.success) {
+      skipped++;
+      continue;
+    }
+    const zoneSkill = w.data.skill;
+    if (zoneSkill === null || zoneSkill === undefined) continue;
+    const caught = new Map((w.data.caughtInForever ?? []).map((c) => [c.itemId, c.count]));
+    for (const l of w.data.loot) {
+      const f = fish.get(l.itemId) ?? { name: l.name, itemId: l.itemId, skill: Math.max(1, zoneSkill), zones: [], best: 0 };
+      f.skill = Math.min(f.skill, Math.max(1, zoneSkill));
+      f.best = Math.max(f.best, l.chance);
+      f.zones.push({
+        zoneId: w.data.mapId ?? null,
+        zoneName: w.data.name,
+        count: caught.get(l.itemId) ?? 0,
+        source: 'forever',
+        chance: l.chance,
+      });
+      fish.set(l.itemId, f);
+    }
+  }
+  const nodes: GatherNodeRecord[] = [...fish.values()].filter((f) => f.best >= MIN_CHANCE).map(({ best: _, ...f }) => f);
+
+  const bestZones: BestZonesRecord[] = [];
+  for (const raw of parsed.data.data.bestZones ?? []) {
+    const b = Best.safeParse(raw);
+    if (!b.success) {
+      skipped++;
+      continue;
+    }
+    const names = new Set(b.data.zones.map((z) => z.name));
+    // The fish most often caught in these zones, by their summed catch chance.
+    const top = nodes
+      .map((n) => ({ name: n.name, here: n.zones.filter((z) => names.has(z.zoneName)).reduce((sum, z) => sum + (z.chance ?? 0), 0) }))
+      .filter((n) => n.here > 0)
+      .sort((x, y) => y.here - x.here)
+      .slice(0, BEST_ZONE_NODES)
+      .map((n) => n.name);
+    bestZones.push({ minSkill: b.data.fromSkill, maxSkill: b.data.toSkill, zones: [...names], nodes: top });
   }
   return { nodes, bestZones, skipped };
 }

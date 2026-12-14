@@ -24,7 +24,7 @@ export async function recipeDetail(
     >`
       select g.item_id as "itemId", n.name as node, n.profession, p.name as "professionName", n.skill, g.byproduct,
         coalesce((select json_agg(json_build_object('zoneId', z.zone_id, 'zoneName', z.zone_name, 'count', z.count,
-                  'source', z.count_source) order by z.count desc, z.zone_name)
+                  'source', z.count_source, 'chance', z.chance) order by coalesce(z.chance, z.count) desc, z.zone_name)
                   from gather_zone_counts z where z.node_id = n.id), '[]') as zones
       from (select id as node_id, item_id, false as byproduct from gather_nodes
             union all select node_id, item_id, true from gather_byproducts) g

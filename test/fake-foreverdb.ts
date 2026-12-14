@@ -14,8 +14,8 @@ export interface FakeForeverDb {
   brokenRecipe: boolean;
   /** Herbalism nodes in a shape the mapping doesn't know. */
   unknownGatheringShape: boolean;
-  /** /professions/fishing comes back without ranks. */
-  noFishingRanks: boolean;
+  /** /professions/skinning comes back without ranks. */
+  noSkinningRanks: boolean;
   /** A full first page of vendors, then one in a shape the mapping doesn't know. */
   brokenVendorPage: boolean;
   /** Claim more vendors than the list holds. */
@@ -207,7 +207,7 @@ export function fakeForeverDb(): FakeForeverDb {
     rateLimited: 0,
     brokenRecipe: false,
     unknownGatheringShape: false,
-    noFishingRanks: false,
+    noSkinningRanks: false,
     shortVendorList: false,
     brokenVendorPage: false,
     missingItems: new Set(),
@@ -245,8 +245,11 @@ export function fakeForeverDb(): FakeForeverDb {
         return json({ data: { slug: 'herbalism', ranks: [rank('Apprentice', 75, 10)], recipes: [] }, meta: { ...meta, total: 0 } });
       }
       if (path === '/professions/fishing') {
-        const ranks = fake.noFishingRanks ? [] : [rank('Apprentice', 75, 10)];
-        return json({ data: { slug: 'fishing', ranks, recipes: [] }, meta: { ...meta, total: 0 } });
+        return json({ data: { slug: 'fishing', ranks: [rank('Apprentice', 75, 10)], recipes: [] }, meta: { ...meta, total: 0 } });
+      }
+      if (path === '/professions/skinning') {
+        const ranks = fake.noSkinningRanks ? [] : [rank('Apprentice', 75, 10)];
+        return json({ data: { slug: 'skinning', ranks, recipes: [] }, meta: { ...meta, total: 0 } });
       }
       if (path === '/gathering/fishing') {
         // Per zone, not per node: what its water gives, with Classic catch chances.
@@ -262,9 +265,26 @@ export function fakeForeverDb(): FakeForeverDb {
                 skill: -70,
                 noEscapeSkill: 25,
                 pools: [],
-                loot: [{ name: 'Raw Brilliant Smallfish', chance: 61.5, itemId: 6291 }],
+                loot: [
+                  { name: 'Raw Brilliant Smallfish', chance: 61.5, itemId: 6291 },
+                  { name: 'Minor Healing Potion', chance: 0.4, itemId: 118 },
+                ],
                 caughtInForever: [{ name: 'Raw Brilliant Smallfish', count: 12, itemId: 6291 }],
+                playersInForever: 2,
               },
+              {
+                name: 'Westfall',
+                side: 'Alliance',
+                mapId: 1436,
+                skill: 55,
+                noEscapeSkill: 150,
+                pools: [],
+                loot: [
+                  { name: 'Raw Bristle Whisker Catfish', chance: 63.5, itemId: 6308 },
+                  { name: 'Raw Brilliant Smallfish', chance: 20, itemId: 6291 },
+                ],
+              },
+              { name: 'Zephras Isle', side: 'contested', mapId: null, skill: null, loot: [], pools: [] },
             ],
             bestZones: [{ fromSkill: 1, toSkill: 76, zones: [{ mapId: 1429, name: 'Elwynn Forest' }] }],
           },
