@@ -126,6 +126,14 @@ describe('ForeverDB sync', () => {
     expect(await syncProfession(db.sql, client, 'alchemy', 'b2')).toMatch(/up to date/);
   });
 
+  it('loads fishing ranks and leaves its per-zone water unread, without failing', async () => {
+    const { client, fake } = api();
+    expect(await syncProfession(db.sql, client, 'fishing', 'b4')).toBe('build b4 · 0 recipes · 1 ranks · fishing waters not read yet');
+    expect(fake.calls).not.toContain('/gathering/fishing');
+    expect(await db.sql`select max_skill from profession_ranks where profession = 'fishing'`).toEqual([{ max_skill: 75 }]);
+    expect(await syncProfession(db.sql, client, 'fishing', 'b4')).toBe('up to date (build b4)');
+  });
+
   it('fails a gathering sync that maps no nodes, without marking it done', async () => {
     const fake = fakeForeverDb();
     fake.unknownGatheringShape = true;

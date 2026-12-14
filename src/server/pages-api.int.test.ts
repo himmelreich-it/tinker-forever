@@ -86,6 +86,21 @@ describe('sample data through the API', () => {
     const body = await get<StatusResponse>('/api/status');
     expect(body.sources.find((s) => s.job === 'ah:1')).toMatchObject({ label: 'Blizzard AH · Alliance', ok: true });
     expect(body.sources.find((s) => s.job === 'forever-ah')).toMatchObject({ ok: false });
+  });
+
+  it('leaves out sources for houses and professions no longer in use', async () => {
+    await db.sql`
+      insert into job_runs (job, started_at, finished_at, ok, message) values
+        ('ah:999', now(), now(), true, 'an old house'),
+        ('foreverdb:mining', now(), now(), false, 'a disabled profession'),
+        ('foreverdb:vendors', now(), now(), true, 'not a profession')`;
+    const body = await get<StatusResponse>('/api/status');
+    const jobs = body.sources.map((s) => s.job);
+    expect(jobs).toContain('ah:1');
+    expect(jobs).not.toContain('ah:999');
+    expect(jobs).not.toContain('foreverdb:mining');
+    expect(jobs).toContain('foreverdb:vendors');
+    await db.sql`delete from job_runs where job in ('ah:999', 'foreverdb:mining', 'foreverdb:vendors')`;
     expect(body.foreverdb).toEqual({ keyConfigured: false, today: 1240, dailyLimit: 10000, perMinute: 60 });
   });
 });

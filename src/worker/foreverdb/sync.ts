@@ -7,6 +7,14 @@ import { mapGathering, mapItem, mapProfessionPage, mapVendorPage } from './mappi
 const PAGE = 100;
 const MAX_PAGES = 50;
 const GATHERING = new Set(['herbalism', 'mining', 'skinning', 'fishing']);
+/**
+ * Gathering professions whose /gathering data isn't a node list: fishing's is
+ * per zone (skill and catch chances), skinning's per beast. The sync loads their
+ * ranks and leaves that data unread until the site has a model for it. A sync
+ * that starts reading it must also clear their sync_state rows, or it waits for
+ * the next game build.
+ */
+const NOT_NODES = new Set(['skinning', 'fishing']);
 
 export async function currentBuild(api: ForeverDbApi): Promise<string | null> {
   const body = await api.get<{ build?: string }>('/meta');
@@ -47,7 +55,7 @@ export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, b
   if (ranks.length) await replaceRanks(sql, slug, ranks);
 
   let nodes = 0;
-  if (gathering) {
+  if (gathering && !NOT_NODES.has(slug)) {
     const body = await api.get(`/gathering/${slug}`);
     if (!body) throw new Error(`ForeverDB has no gathering data for "${slug}"`);
     const g = mapGathering(body);
@@ -74,6 +82,7 @@ export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, b
     `${recipes.size} recipes`,
     `${ranks.length} ranks`,
     nodes ? `${nodes} nodes` : '',
+    NOT_NODES.has(slug) ? `${slug} ${slug === 'fishing' ? 'waters' : 'beasts'} not read yet` : '',
     skipped ? `${skipped} skipped` : '',
     complete ? '' : 'incomplete, retrying next round',
   ]

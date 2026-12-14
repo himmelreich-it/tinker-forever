@@ -195,7 +195,9 @@ export async function sourceStatus(sql: Db, settings: Settings, professions: Pro
     ['retention', 'History clean-up'],
     ['paper', 'Pretend-gold race'],
   ]);
-  const jobs = [...new Set([...expected.map(([j]) => j), ...byJob.keys()])];
+  // A house or profession no longer in use keeps its old runs; they aren't a source any more.
+  const retired = (job: string) => !labels.has(job) && (job.startsWith('ah:') || professions.some((p) => job === `foreverdb:${p.slug}`));
+  const jobs = [...new Set([...expected.map(([j]) => j), ...[...byJob.keys()].filter((j) => !retired(j))])];
   return jobs.map((job) => {
     const run = byJob.get(job);
     return {

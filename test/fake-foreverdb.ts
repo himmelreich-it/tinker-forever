@@ -241,6 +241,32 @@ export function fakeForeverDb(): FakeForeverDb {
       if (path === '/professions/herbalism') {
         return json({ data: { slug: 'herbalism', ranks: [rank('Apprentice', 75, 10)], recipes: [] }, meta: { ...meta, total: 0 } });
       }
+      if (path === '/professions/fishing') {
+        return json({ data: { slug: 'fishing', ranks: [rank('Apprentice', 75, 10)], recipes: [] }, meta: { ...meta, total: 0 } });
+      }
+      if (path === '/gathering/fishing') {
+        // Per zone, not per node: what its water gives, with Classic catch chances.
+        return json({
+          data: {
+            profession: 'fishing',
+            pools: ['School of Fish'],
+            zones: [
+              {
+                name: 'Elwynn Forest',
+                side: 'Alliance',
+                mapId: 1429,
+                skill: -70,
+                noEscapeSkill: 25,
+                pools: [],
+                loot: [{ name: 'Raw Brilliant Smallfish', chance: 61.5, itemId: 6291 }],
+                caughtInForever: [{ name: 'Raw Brilliant Smallfish', count: 12, itemId: 6291 }],
+              },
+            ],
+            bestZones: [{ fromSkill: 1, toSkill: 76, zones: [{ mapId: 1429, name: 'Elwynn Forest' }] }],
+          },
+          meta,
+        });
+      }
       if (path === '/gathering/herbalism') {
         if (fake.unknownGatheringShape) return json({ data: { plants: [{ title: 'Peacebloom' }] }, meta });
         return json({
