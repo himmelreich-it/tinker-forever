@@ -14,6 +14,8 @@ export interface FakeForeverDb {
   brokenRecipe: boolean;
   /** Herbalism nodes in a shape the mapping doesn't know. */
   unknownGatheringShape: boolean;
+  /** /professions/fishing comes back without ranks. */
+  noFishingRanks: boolean;
   /** A full first page of vendors, then one in a shape the mapping doesn't know. */
   brokenVendorPage: boolean;
   /** Claim more vendors than the list holds. */
@@ -205,6 +207,7 @@ export function fakeForeverDb(): FakeForeverDb {
     rateLimited: 0,
     brokenRecipe: false,
     unknownGatheringShape: false,
+    noFishingRanks: false,
     shortVendorList: false,
     brokenVendorPage: false,
     missingItems: new Set(),
@@ -242,7 +245,8 @@ export function fakeForeverDb(): FakeForeverDb {
         return json({ data: { slug: 'herbalism', ranks: [rank('Apprentice', 75, 10)], recipes: [] }, meta: { ...meta, total: 0 } });
       }
       if (path === '/professions/fishing') {
-        return json({ data: { slug: 'fishing', ranks: [rank('Apprentice', 75, 10)], recipes: [] }, meta: { ...meta, total: 0 } });
+        const ranks = fake.noFishingRanks ? [] : [rank('Apprentice', 75, 10)];
+        return json({ data: { slug: 'fishing', ranks, recipes: [] }, meta: { ...meta, total: 0 } });
       }
       if (path === '/gathering/fishing') {
         // Per zone, not per node: what its water gives, with Classic catch chances.

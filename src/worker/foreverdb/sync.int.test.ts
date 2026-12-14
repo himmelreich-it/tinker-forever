@@ -134,6 +134,13 @@ describe('ForeverDB sync', () => {
     expect(await syncProfession(db.sql, client, 'fishing', 'b4')).toBe('up to date (build b4)');
   });
 
+  it('fails a fishing sync that maps no ranks, without marking it done', async () => {
+    const { client, fake } = api();
+    fake.noFishingRanks = true;
+    await expect(syncProfession(db.sql, client, 'fishing', 'b5')).rejects.toThrow(/no fishing ranks could be mapped/);
+    expect(await db.sql`select 1 from sync_state where key = 'foreverdb:fishing' and build = 'b5'`).toHaveLength(0);
+  });
+
   it('fails a gathering sync that maps no nodes, without marking it done', async () => {
     const fake = fakeForeverDb();
     fake.unknownGatheringShape = true;

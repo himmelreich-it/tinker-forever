@@ -51,6 +51,9 @@ export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, b
   if (recipes.size === 0 && !gathering) {
     throw new Error(`no ${slug} recipes could be mapped (${skipped} skipped): compare src/worker/foreverdb/mapping.ts with upstream_raw`);
   }
+  if (NOT_NODES.has(slug) && ranks.length === 0) {
+    throw new Error(`no ${slug} ranks could be mapped (${skipped} skipped): compare src/worker/foreverdb/mapping.ts with upstream_raw`);
+  }
   if (recipes.size) await replaceRecipes(sql, slug, [...recipes.values()]);
   if (ranks.length) await replaceRanks(sql, slug, ranks);
 
