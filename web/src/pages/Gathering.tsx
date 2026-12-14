@@ -100,7 +100,8 @@ function GatheringView({ slug }: { slug: string }) {
               </thead>
               <tbody>
                 {nodes.map((n) => {
-                  const [colour, label] = nodeColour(n.skill, skill);
+                  // A fish's skill is where it's caught; it says nothing about skill-ups.
+                  const [colour, label] = fishing ? ['var(--text)', 'lowest zone skill'] : nodeColour(n.skill, skill);
                   const selected = n === current;
                   return (
                     <tr key={n.name} className={selected ? 'sel' : skill < n.skill ? 'dim' : undefined}>
@@ -164,10 +165,14 @@ function GatheringView({ slug }: { slug: string }) {
             {nodes.length === 0 ? <p className="empty muted">No gathering data yet.</p> : null}
           </ScrollBox>
           <div className="legend muted">
-            <span>
-              Skill colour at your level: <span className="sk-o">orange</span> · <span className="sk-y">yellow</span> ·{' '}
-              <span className="sk-g">green</span> · <span className="sk-x">grey</span> no skill-ups
-            </span>
+            {fishing ? (
+              <span>Skill: the lowest zone skill it's caught at</span>
+            ) : (
+              <span>
+                Skill colour at your level: <span className="sk-o">orange</span> · <span className="sk-y">yellow</span> ·{' '}
+                <span className="sk-g">green</span> · <span className="sk-x">grey</span> no skill-ups
+              </span>
+            )}
             <span>
               AH raw and crafted values are after the {data.ahCutPct}% cut; crafted = product minus the other materials, per item used
             </span>
@@ -211,8 +216,7 @@ function GatheringView({ slug }: { slug: string }) {
             <div className="muted" style={{ fontSize: 12 }}>
               {fishing ? (
                 <>
-                  <ClassicTag /> Catch chances are Classic data; caught is what players' addons recorded in Forever. Skill is the lowest
-                  zone skill it's caught at.
+                  <ClassicTag /> Catch chances are Classic data; caught is what players' addons recorded in Forever.
                 </>
               ) : (
                 <>

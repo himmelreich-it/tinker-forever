@@ -54,6 +54,23 @@ beforeAll(async () => {
     ],
     [],
   );
+  // A fish caught often where it's rare and seldom where it's likely: listed by catch chance.
+  await replaceGathering(
+    db.sql,
+    'fishing',
+    [
+      {
+        name: 'Oily Fish',
+        itemId: OIL,
+        skill: 1,
+        zones: [
+          { zoneId: 3, zoneName: 'Busy', count: 90, source: 'forever', chance: 5 },
+          { zoneId: 4, zoneName: 'Likely', count: 1, source: 'forever', chance: 50 },
+        ],
+      },
+    ],
+    [],
+  );
   const line = { itemId: VIAL, zoneName: 'Town', price: 20, stack: 5, otherCost: null, limitedStock: false, source: 'forever' as const };
   await replaceVendorStock(db.sql, [
     { ...line, vendorId: 1, vendorName: 'Ours', faction: 'alliance' },
@@ -87,6 +104,11 @@ describe('GET /api/professions/:slug/recipes/:id', () => {
       { node: 'Herb', profession: 'herbalism', professionName: 'Herbalism', skill: 10, byproduct: false },
     ]);
     expect(herb?.gathered[0]?.zones.map((z) => z.zoneName)).toEqual(['Many', 'Few']);
+    expect(oil?.gathered[0]?.zones.map((z) => [z.zoneName, z.chance])).toEqual([
+      ['Likely', 50],
+      ['Busy', 5],
+    ]);
+    expect(herb?.gathered[0]?.zones[0]?.chance).toBeNull();
     expect(rare?.gathered).toMatchObject([{ node: 'Herb', byproduct: true }]);
     expect(oil?.craftedBy).toEqual([{ recipeId: 901, name: 'Oil', profession: 'alchemy', professionName: 'Alchemy', skill: 20 }]);
     // Only our faction's vendor, and it doesn't set the price: that stays unknown.

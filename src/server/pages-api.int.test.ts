@@ -74,6 +74,12 @@ describe('sample data through the API', () => {
       ['Hillsbrad Foothills', 0.4, 0],
     ]);
     expect(catfish?.ahPrice).toBe(420);
+    // Most likely catch first, not most caught.
+    expect(body.nodes.find((n) => n.name === 'Raw Longjaw Mud Snapper')?.zones.map((z) => z.zoneName)).toEqual([
+      'Westfall',
+      'Loch Modan',
+      'Elwynn Forest',
+    ]);
     expect((await app.inject('/api/gathering/cooking')).statusCode).toBe(404);
   });
 

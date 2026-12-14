@@ -145,6 +145,7 @@ test('fishing: one row per fish, with its catch chance per zone', async ({ page 
   await expect(detail.locator('li').first()).toContainText('120 caught');
   await expect(detail.locator('li').last()).toContainText('0.4% of catches');
   await expect(detail).toContainText('Sell raw');
+  await expect(page.getByText('no skill-ups')).toHaveCount(0);
 
   // Fishing is gathered, not crafted: it isn't offered among the recipe pages.
   await page.goto('/recipes/alchemy');
