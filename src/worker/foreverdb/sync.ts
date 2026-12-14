@@ -2,11 +2,18 @@ import type { RankRecord, RecipeRecord, VendorStockRecord } from '../../db/catal
 import { replaceGathering, replaceRanks, replaceRecipes, replaceVendorStock, upsertItems } from '../../db/catalog.ts';
 import type { Db } from '../../db/client.ts';
 import type { ForeverDbApi } from './client.ts';
-import { mapGathering, mapItem, mapProfessionPage, mapVendorPage } from './mapping.ts';
+import { mapFishing, mapGathering, mapItem, mapProfessionPage, mapVendorPage } from './mapping.ts';
 
 const PAGE = 100;
 const MAX_PAGES = 50;
 const GATHERING = new Set(['herbalism', 'mining', 'skinning', 'fishing']);
+/**
+ * Gathering professions whose /gathering data the site has no model for yet:
+ * skinning's lists beasts. The sync loads their ranks and leaves that data
+ * unread. A sync that starts reading it must also clear their sync_state rows
+ * (as migrations/010 did for fishing), or it waits for the next game build.
+ */
+const NOT_NODES = new Set(['skinning']);
 
 export async function currentBuild(api: ForeverDbApi): Promise<string | null> {
   const body = await api.get<{ build?: string }>('/meta');
@@ -43,14 +50,17 @@ export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, b
   if (recipes.size === 0 && !gathering) {
     throw new Error(`no ${slug} recipes could be mapped (${skipped} skipped): compare src/worker/foreverdb/mapping.ts with upstream_raw`);
   }
+  if (NOT_NODES.has(slug) && ranks.length === 0) {
+    throw new Error(`no ${slug} ranks could be mapped (${skipped} skipped): compare src/worker/foreverdb/mapping.ts with upstream_raw`);
+  }
   if (recipes.size) await replaceRecipes(sql, slug, [...recipes.values()]);
   if (ranks.length) await replaceRanks(sql, slug, ranks);
 
   let nodes = 0;
-  if (gathering) {
+  if (gathering && !NOT_NODES.has(slug)) {
     const body = await api.get(`/gathering/${slug}`);
     if (!body) throw new Error(`ForeverDB has no gathering data for "${slug}"`);
-    const g = mapGathering(body);
+    const g = slug === 'fishing' ? mapFishing(body) : mapGathering(body);
     skipped += g.skipped;
     nodes = g.nodes.length;
     if (nodes === 0) {
@@ -73,7 +83,8 @@ export async function syncProfession(sql: Db, api: ForeverDbApi, slug: string, b
     `build ${build ?? '?'}`,
     `${recipes.size} recipes`,
     `${ranks.length} ranks`,
-    nodes ? `${nodes} nodes` : '',
+    nodes ? `${nodes} ${slug === 'fishing' ? 'fish' : 'nodes'}` : '',
+    NOT_NODES.has(slug) ? `${slug} beasts not read yet` : '',
     skipped ? `${skipped} skipped` : '',
     complete ? '' : 'incomplete, retrying next round',
   ]

@@ -107,7 +107,7 @@ Two containers from one image, so a slow or failing fetch never holds up the web
 ## Open questions
 
 - **ForeverDB terms:** whether a key is fine for a tailnet-only site. To ask ForeverDB.
-- **Skinning and fishing:** ForeverDB's gathering data for these lists beasts and fishing pools, not nodes; the sync doesn't read it yet.
+- **Skinning:** ForeverDB's gathering data for it lists beasts, not nodes. The sync loads its ranks and leaves that data unread for now.
 - **Vendor buy prices:** reagents a vendor sells (vials, thread) are priced at the AH for now; ForeverDB's vendor lists are synced, but only shown on the recipe page. Using them for prices would also change the flips and their alerts.
 - **Deposit:** whether the 1 copper minimum is live. Check in game.
 

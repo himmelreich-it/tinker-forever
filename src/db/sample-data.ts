@@ -48,6 +48,53 @@ const HERBS: Herb[] = [
   [2452, 'Swiftthistle', 3000, 25, 35, 4],
 ];
 
+// [id, name, AH price, sold per day, listed, vendor sell]
+const FISH: Herb[] = [
+  [6291, 'Raw Brilliant Smallfish', 45, 80, 200, 1],
+  [6303, 'Raw Slitherskin Mackerel', 60, 70, 150, 1],
+  [6289, 'Raw Longjaw Mud Snapper', 180, 55, 120, 2],
+  [6308, 'Raw Bristle Whisker Catfish', 420, 40, 90, 4],
+];
+
+// [fish, skill, [zone, catch chance in percent, caught in Forever]]
+const FISH_WATERS: [string, number, [string, number, number][]][] = [
+  [
+    'Raw Brilliant Smallfish',
+    1,
+    [
+      ['Elwynn Forest', 58.8, 46],
+      ['Dun Morogh', 55, 12],
+      ['Teldrassil', 40, 0],
+    ],
+  ],
+  [
+    'Raw Slitherskin Mackerel',
+    1,
+    [
+      ['Teldrassil', 55, 0],
+      ['Darkshore', 35, 8],
+    ],
+  ],
+  [
+    'Raw Longjaw Mud Snapper',
+    1,
+    [
+      ['Westfall', 49.95, 30],
+      ['Loch Modan', 45, 5],
+      ['Elwynn Forest', 38, 20],
+    ],
+  ],
+  [
+    'Raw Bristle Whisker Catfish',
+    55,
+    [
+      ['Wetlands', 63.35, 120],
+      ['Westfall', 40, 14],
+      ['Hillsbrad Foothills', 0.4, 0],
+    ],
+  ],
+];
+
 const herb = (name: string): number => {
   const found = HERBS.find((h) => h[1] === name);
   if (!found) throw new Error(`no sample herb ${name}`);
@@ -528,7 +575,13 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
   await clearData(sql);
 
   const items: ItemRecord[] = [
-    ...HERBS.map(([id, name, , , , sell]) => ({ id, name, quality: 1, vendorSell: sell, vendorSellSource: 'blizzard' as const })),
+    ...[...HERBS, ...FISH].map(([id, name, , , , sell]) => ({
+      id,
+      name,
+      quality: 1,
+      vendorSell: sell,
+      vendorSellSource: 'blizzard' as const,
+    })),
     {
       id: EMPTY_VIAL,
       name: 'Empty Vial',
@@ -596,6 +649,31 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
     ],
   );
 
+  await replaceRanks(sql, 'fishing', [
+    { rank: 1, name: 'Apprentice', minSkill: 1, maxSkill: 75, charLevel: 5, cost: 100, costSource: 'forever' },
+    { rank: 2, name: 'Journeyman', minSkill: 50, maxSkill: 150, charLevel: 10, cost: 500, costSource: 'classic' },
+  ]);
+  await replaceGathering(
+    sql,
+    'fishing',
+    FISH_WATERS.map(([name, skill, zones]) => ({
+      name,
+      itemId: FISH.find((f) => f[1] === name)?.[0] ?? null,
+      skill,
+      zones: zones.map(([zoneName, chance, caught]) => ({
+        zoneId: ZONES[zoneName] ?? null,
+        zoneName,
+        count: caught,
+        source: 'forever' as const,
+        chance,
+      })),
+    })),
+    [
+      { minSkill: 1, maxSkill: 76, zones: ['Elwynn Forest', 'Teldrassil'], nodes: ['Raw Brilliant Smallfish', 'Raw Slitherskin Mackerel'] },
+      { minSkill: 76, maxSkill: 151, zones: ['Westfall', 'Wetlands'], nodes: ['Raw Bristle Whisker Catfish', 'Raw Longjaw Mud Snapper'] },
+    ],
+  );
+
   const vial = { stack: 5, otherCost: null, limitedStock: false, source: 'forever' as const };
   await replaceVendorStock(sql, [
     {
@@ -634,7 +712,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
 
   // A week of hourly snapshots, the newest 12 minutes before `now`.
   const market: [number, number, number, number][] = [
-    ...HERBS.map(([id, , price, sold, listed]): [number, number, number, number] => [id, price, sold, listed]),
+    ...[...HERBS, ...FISH].map(([id, , price, sold, listed]): [number, number, number, number] => [id, price, sold, listed]),
     ...POTIONS.map(([, , id, , , , price, , sold, listed]): [number, number, number, number] => [id, price, sold, listed]),
     ...TRADE_GOODS.map(([id, , , price, sold, listed, fall]): [number, number, number, number] => [
       id,

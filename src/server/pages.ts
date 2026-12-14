@@ -19,7 +19,7 @@ export async function gathering(sql: Db, profession: Profession, now: Date) {
   const nodes = await sql<{ name: string; item_id: number | null; skill: number; zones: GatherZone[] }[]>`
     select n.name, n.item_id, n.skill,
       coalesce((select json_agg(json_build_object('zoneId', z.zone_id, 'zoneName', z.zone_name, 'count', z.count,
-                'source', z.count_source)) from gather_zone_counts z where z.node_id = n.id), '[]') as zones
+                'source', z.count_source, 'chance', z.chance)) from gather_zone_counts z where z.node_id = n.id), '[]') as zones
     from gather_nodes n where n.profession = ${profession.slug} order by n.skill, n.name`;
   const bestZones = await sql<BestZones[]>`
     select min_skill as "minSkill", max_skill as "maxSkill", zones, nodes
@@ -195,7 +195,9 @@ export async function sourceStatus(sql: Db, settings: Settings, professions: Pro
     ['retention', 'History clean-up'],
     ['paper', 'Pretend-gold race'],
   ]);
-  const jobs = [...new Set([...expected.map(([j]) => j), ...byJob.keys()])];
+  // A house or profession no longer in use keeps its old runs; they aren't a source any more.
+  const retired = (job: string) => !labels.has(job) && (job.startsWith('ah:') || professions.some((p) => job === `foreverdb:${p.slug}`));
+  const jobs = [...new Set([...expected.map(([j]) => j), ...[...byJob.keys()].filter((j) => !retired(j))])];
   return jobs.map((job) => {
     const run = byJob.get(job);
     return {

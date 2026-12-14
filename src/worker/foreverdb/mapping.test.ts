@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapItem, mapProfessionPage, recipeSources } from './mapping.ts';
+import { mapFishing, mapItem, mapProfessionPage, recipeSources } from './mapping.ts';
 
 describe('recipeSources', () => {
   it('reads a recipe learned with the rank', () => {
@@ -115,5 +115,63 @@ describe('mapItem', () => {
     });
     expect(mapItem(item('Sell price'))).toEqual({ id: 7 });
     expect(mapItem(item('Item level'))).toMatchObject({ id: 7, vendorSell: 900 });
+  });
+});
+
+describe('mapFishing', () => {
+  const zone = (name: string, skill: number | null, loot: [number, string, number][], caught: [number, number][] = []) => ({
+    name,
+    mapId: 1,
+    skill,
+    loot: loot.map(([itemId, n, chance]) => ({ itemId, name: n, chance })),
+    caughtInForever: caught.map(([itemId, count]) => ({ itemId, name: 'x', count })),
+  });
+
+  it('turns zones into fish: lowest zone skill (at least 1), chance and Forever catches per zone', () => {
+    const { nodes, skipped } = mapFishing({
+      data: {
+        zones: [
+          zone('Low', -70, [[1, 'Smallfish', 60]], [[1, 9]]),
+          zone('High', 130, [
+            [1, 'Smallfish', 5],
+            [2, 'Trout', 58],
+          ]),
+        ],
+      },
+    });
+    expect(skipped).toBe(0);
+    expect(nodes).toEqual([
+      {
+        name: 'Smallfish',
+        itemId: 1,
+        skill: 1,
+        zones: [
+          { zoneId: 1, zoneName: 'Low', count: 9, source: 'forever', chance: 60 },
+          { zoneId: 1, zoneName: 'High', count: 0, source: 'forever', chance: 5 },
+        ],
+      },
+      { name: 'Trout', itemId: 2, skill: 130, zones: [{ zoneId: 1, zoneName: 'High', count: 0, source: 'forever', chance: 58 }] },
+    ]);
+  });
+
+  it('leaves out rare catches, zones without a skill, and counts unreadable zones', () => {
+    const { nodes, skipped } = mapFishing({
+      data: {
+        zones: [
+          zone('Lake', 1, [
+            [1, 'Smallfish', 50],
+            [3, 'Potion', 0.7],
+          ]),
+          zone('Dry', null, [[4, 'Dust', 100]]),
+          { title: 'broken' },
+        ],
+      },
+    });
+    expect(nodes.map((n) => n.name)).toEqual(['Smallfish']);
+    expect(skipped).toBe(1);
+  });
+
+  it('skips a body without zones', () => {
+    expect(mapFishing({ data: { nodes: [] } })).toEqual({ nodes: [], bestZones: [], skipped: 1 });
   });
 });

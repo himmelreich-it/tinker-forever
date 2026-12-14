@@ -128,6 +128,40 @@ test('gathering: raw value against the best crafted use, and where to find it', 
   await expectAccessible(page);
 });
 
+test('fishing: one row per fish, with its catch chance per zone', async ({ page }) => {
+  await resetData(page);
+  const res = await page.request.put('/api/settings', { data: { professions: { fishing: true, cooking: true } } });
+  expect(res.ok()).toBe(true);
+  await page.goto('/gathering/herbalism');
+  await page.getByRole('navigation', { name: 'Profession' }).getByRole('link', { name: 'Fishing' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Fishing' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Fish' })).toBeVisible();
+  await expect(page.locator('tbody tr')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Raw Bristle Whisker Catfish' }).click();
+  const detail = page.getByRole('region', { name: 'Raw Bristle Whisker Catfish' });
+  await expect(detail.locator('li').first()).toContainText('Wetlands');
+  await expect(detail.locator('li').first()).toContainText('63% of catches');
+  await expect(detail.locator('li').first()).toContainText('120 caught');
+  await expect(detail.locator('li').last()).toContainText('0.4% of catches');
+  await expect(detail).toContainText('Sell raw');
+  await expect(page.getByText('no skill-ups')).toHaveCount(0);
+
+  // Fishing is gathered, not crafted: it isn't offered among the recipe pages.
+  await page.goto('/recipes/alchemy');
+  await expect(page.getByRole('heading', { level: 1, name: 'Alchemy' })).toBeVisible();
+  const crafts = page.getByRole('navigation', { name: 'Profession' });
+  await expect(crafts.getByRole('link', { name: 'Cooking' })).toBeVisible();
+  await expect(crafts.getByRole('link', { name: 'Fishing' })).toHaveCount(0);
+
+  await page.goto('/gathering/fishing');
+  await expect(page.locator('tbody tr')).toHaveCount(4);
+  await expectNoSidewaysScroll(page);
+  await screenshot(page, 'gathering-fishing');
+  await expectAccessible(page);
+  await resetData(page);
+});
+
 test('materials: cheapest source, trend and uses, filterable by kind', async ({ page }) => {
   await page.goto('/materials');
   await expect(page.getByRole('heading', { level: 1, name: 'Materials' })).toBeVisible();

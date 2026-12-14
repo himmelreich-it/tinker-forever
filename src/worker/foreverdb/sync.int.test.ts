@@ -126,6 +126,49 @@ describe('ForeverDB sync', () => {
     expect(await syncProfession(db.sql, client, 'alchemy', 'b2')).toMatch(/up to date/);
   });
 
+  it('loads fishing as one entry per fish, with its catch chance per zone', async () => {
+    const { client } = api();
+    expect(await syncProfession(db.sql, client, 'fishing', 'b4')).toBe('build b4 · 0 recipes · 1 ranks · 2 fish');
+    const fish = await db.sql`
+      select n.name, n.item_id, n.skill, z.zone_name, z.chance, z.count, z.count_source
+      from gather_nodes n join gather_zone_counts z on z.node_id = n.id
+      where n.profession = 'fishing' order by n.skill, z.chance desc`;
+    expect(fish).toEqual([
+      {
+        name: 'Raw Brilliant Smallfish',
+        item_id: 6291,
+        skill: 1,
+        zone_name: 'Elwynn Forest',
+        chance: 61.5,
+        count: 12,
+        count_source: 'forever',
+      },
+      { name: 'Raw Brilliant Smallfish', item_id: 6291, skill: 1, zone_name: 'Westfall', chance: 20, count: 0, count_source: 'forever' },
+      {
+        name: 'Raw Bristle Whisker Catfish',
+        item_id: 6308,
+        skill: 55,
+        zone_name: 'Westfall',
+        chance: 63.5,
+        count: 0,
+        count_source: 'forever',
+      },
+    ]);
+    expect(await db.sql`select zones, nodes from gather_best_zones where profession = 'fishing'`).toEqual([
+      { zones: ['Elwynn Forest'], nodes: ['Raw Brilliant Smallfish'] },
+    ]);
+    expect(await syncProfession(db.sql, client, 'fishing', 'b4')).toBe('up to date (build b4)');
+  });
+
+  it('loads skinning ranks and leaves its beasts unread; no ranks fails without marking it done', async () => {
+    const { client, fake } = api();
+    expect(await syncProfession(db.sql, client, 'skinning', 'b5')).toBe('build b5 · 0 recipes · 1 ranks · skinning beasts not read yet');
+    expect(fake.calls).not.toContain('/gathering/skinning');
+    fake.noSkinningRanks = true;
+    await expect(syncProfession(db.sql, client, 'skinning', 'b6')).rejects.toThrow(/no skinning ranks could be mapped/);
+    expect(await db.sql`select 1 from sync_state where key = 'foreverdb:skinning' and build = 'b6'`).toHaveLength(0);
+  });
+
   it('fails a gathering sync that maps no nodes, without marking it done', async () => {
     const fake = fakeForeverDb();
     fake.unknownGatheringShape = true;

@@ -20,6 +20,7 @@ import type {
   StatusResponse,
   TraderResponse,
 } from '../shared/api.ts';
+import { isGathering } from '../shared/gathering.ts';
 import { LIMITS } from '../shared/trading.ts';
 import { loadMarket } from './market.ts';
 import { flips, foreverdbUsageToday, gathering, loadRanks, materials, sourceStatus } from './pages.ts';
@@ -156,7 +157,7 @@ export async function buildApp({
   app.get<{ Params: { slug: string } }>('/api/gathering/:slug', async (req, reply) => {
     const p = await profession(req.params.slug, reply);
     if (!p) return reply;
-    if (p.kind !== 'gathering' && p.slug !== 'fishing') return reply.code(404).send({ error: `${p.name} is not a gathering profession` });
+    if (!isGathering(p)) return reply.code(404).send({ error: `${p.name} is not a gathering profession` });
     const g = await gathering(sql, p, now());
     return { data: dataInfo(g.settings, g.market), profession: p, nodes: g.nodes, bestZones: g.bestZones } satisfies GatheringResponse;
   });

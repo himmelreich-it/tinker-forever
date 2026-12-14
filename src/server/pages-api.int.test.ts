@@ -53,10 +53,34 @@ describe('sample data through the API', () => {
     expect(body.nodes).toHaveLength(13);
     expect(body.bestZones).toHaveLength(4);
     const briar = body.nodes.find((n) => n.name === 'Briarthorn');
-    expect(briar?.zones[0]).toEqual({ zoneId: 1436, zoneName: 'Westfall', count: 264, source: 'classic' });
+    expect(briar?.zones[0]).toEqual({ zoneId: 1436, zoneName: 'Westfall', count: 264, source: 'classic', chance: null });
     expect(briar?.bestUse?.profession).toBe('alchemy');
     expect(briar?.verdict).toBe('craft');
     expect((await app.inject('/api/gathering/alchemy')).statusCode).toBe(404);
+  });
+
+  it('serves fishing as gathering: fish with their catch chance per zone, most likely first', async () => {
+    const body = await get<GatheringResponse>('/api/gathering/fishing');
+    expect(body.nodes.map((n) => [n.name, n.skill])).toEqual([
+      ['Raw Brilliant Smallfish', 1],
+      ['Raw Longjaw Mud Snapper', 1],
+      ['Raw Slitherskin Mackerel', 1],
+      ['Raw Bristle Whisker Catfish', 55],
+    ]);
+    const catfish = body.nodes.find((n) => n.name === 'Raw Bristle Whisker Catfish');
+    expect(catfish?.zones.map((z) => [z.zoneName, z.chance, z.count])).toEqual([
+      ['Wetlands', 63.35, 120],
+      ['Westfall', 40, 14],
+      ['Hillsbrad Foothills', 0.4, 0],
+    ]);
+    expect(catfish?.ahPrice).toBe(420);
+    // Most likely catch first, not most caught.
+    expect(body.nodes.find((n) => n.name === 'Raw Longjaw Mud Snapper')?.zones.map((z) => z.zoneName)).toEqual([
+      'Westfall',
+      'Loch Modan',
+      'Elwynn Forest',
+    ]);
+    expect((await app.inject('/api/gathering/cooking')).statusCode).toBe(404);
   });
 
   it('lists materials with where they are cheapest, a trend and their uses', async () => {
@@ -86,6 +110,21 @@ describe('sample data through the API', () => {
     const body = await get<StatusResponse>('/api/status');
     expect(body.sources.find((s) => s.job === 'ah:1')).toMatchObject({ label: 'Blizzard AH · Alliance', ok: true });
     expect(body.sources.find((s) => s.job === 'forever-ah')).toMatchObject({ ok: false });
+  });
+
+  it('leaves out sources for houses and professions no longer in use', async () => {
+    await db.sql`
+      insert into job_runs (job, started_at, finished_at, ok, message) values
+        ('ah:999', now(), now(), true, 'an old house'),
+        ('foreverdb:mining', now(), now(), false, 'a disabled profession'),
+        ('foreverdb:vendors', now(), now(), true, 'not a profession')`;
+    const body = await get<StatusResponse>('/api/status');
+    const jobs = body.sources.map((s) => s.job);
+    expect(jobs).toContain('ah:1');
+    expect(jobs).not.toContain('ah:999');
+    expect(jobs).not.toContain('foreverdb:mining');
+    expect(jobs).toContain('foreverdb:vendors');
+    await db.sql`delete from job_runs where job in ('ah:999', 'foreverdb:mining', 'foreverdb:vendors')`;
     expect(body.foreverdb).toEqual({ keyConfigured: false, today: 1240, dailyLimit: 10000, perMinute: 60 });
   });
 });

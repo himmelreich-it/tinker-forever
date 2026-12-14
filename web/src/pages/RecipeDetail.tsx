@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import type { Ingredient, IngredientVendor, RecipeResponse, RecipeSource } from '../../../src/shared/api.ts';
+import { formatChance } from '../../../src/shared/gathering.ts';
 import { useApi } from '../api.ts';
 import { useSkill } from '../skill.ts';
 import { approxPerDay, ClassicTag, DataBanner, Failed, Loading, Money, SkillBar, SnapshotLine, soldColour } from '../ui.tsx';
@@ -192,8 +193,17 @@ function IngredientItem({ g, hasSnapshot }: { g: Ingredient; hasSnapshot: boolea
                     {i ? ', ' : ''}
                     {z.zoneName}{' '}
                     <span className="muted">
-                      ({z.count}
-                      {z.source === 'classic' ? <ClassicTag /> : null})
+                      {z.chance === null ? (
+                        <>
+                          ({z.count}
+                          {z.source === 'classic' ? <ClassicTag /> : null})
+                        </>
+                      ) : (
+                        <>
+                          ({formatChance(z.chance)}
+                          <ClassicTag />)
+                        </>
+                      )}
                     </span>
                   </span>
                 ))}
