@@ -18,6 +18,9 @@ test('the start page is the recipe overview of the first crafting profession', a
 test('recipes are priced, sorted by AH profit, and say how they are learned', async ({ page }) => {
   await page.goto('/recipes/alchemy');
   const rows = page.locator('tbody tr');
+  // Recipes above your skill are hidden until you ask for them.
+  await expect(rows).toHaveCount(13);
+  await page.getByRole('button', { name: 'Hide above skill' }).click();
   await expect(rows).toHaveCount(15);
   await expect(rows.first()).toContainText('Elixir of Agility');
   await expect(rows.first()).toContainText('Learnable at 185');
@@ -48,11 +51,31 @@ test('recipes are priced, sorted by AH profit, and say how they are learned', as
 test('filters, search, sorting and your skill narrow the list', async ({ page }) => {
   await page.goto('/recipes/alchemy');
   const rows = page.locator('tbody tr');
-  await expect(rows).toHaveCount(15);
+  await expect(rows).toHaveCount(13);
 
-  await page.getByRole('button', { name: 'Vendor', exact: true }).click();
+  // Learn sources combine; All clears them.
+  const all = page.getByRole('button', { name: 'All', exact: true });
+  const trainer = page.getByRole('button', { name: 'Trainer', exact: true });
+  const vendor = page.getByRole('button', { name: 'Vendor', exact: true });
+  await vendor.click();
   await expect(rows).toHaveCount(2);
-  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await trainer.click();
+  await expect(rows).toHaveCount(11);
+  await expect(trainer).toHaveAttribute('aria-pressed', 'true');
+  await expect(vendor).toHaveAttribute('aria-pressed', 'true');
+  await expect(all).toHaveAttribute('aria-pressed', 'false');
+  await vendor.click();
+  await expect(rows).toHaveCount(9);
+  await all.click();
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await expect(trainer).toHaveAttribute('aria-pressed', 'false');
+  await expect(rows).toHaveCount(13);
+
+  // Show what opens above your skill too.
+  const hideAbove = page.getByRole('button', { name: 'Hide above skill' });
+  await expect(hideAbove).toHaveAttribute('aria-pressed', 'true');
+  await hideAbove.click();
+  await expect(rows).toHaveCount(15);
 
   await page.getByRole('searchbox', { name: 'Search recipes' }).fill('500 health');
   await expect(rows).toHaveCount(1);
@@ -65,7 +88,7 @@ test('filters, search, sorting and your skill narrow the list', async ({ page })
   await page.getByRole('button', { name: /Sold \/ day/ }).click();
   await expect(rows.first()).toContainText('Minor Healing Potion');
 
-  await page.getByRole('button', { name: 'Hide above skill' }).click();
+  await hideAbove.click();
   await page.getByLabel('Skill up to').fill('50');
   await expect(page.getByText('Profitable up to skill 50')).toBeVisible();
   // Mana Well's learn skill is unknown: it stays in the list rather than being guessed away.

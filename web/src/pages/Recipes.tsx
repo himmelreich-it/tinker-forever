@@ -34,7 +34,6 @@ import {
 import { SkillInput } from './SkillInput.tsx';
 
 const SOURCES: [SourceFilter, string][] = [
-  ['all', 'All'],
   ['trainer', 'Trainer'],
   ['vendor', 'Vendor'],
   ['hard', 'Quest / drop'],
@@ -71,16 +70,17 @@ export function Recipes() {
 
 function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: number; setSkill: (n: number) => void }) {
   const [query, setQuery] = useState('');
-  const [source, setSource] = useState<SourceFilter>('all');
-  const [onlyLearnable, setOnlyLearnable] = useState(false);
+  const [sources, setSources] = useState<ReadonlySet<SourceFilter>>(new Set());
+  // "Skill up to" filters by default; switch this off to look at what opens later.
+  const [onlyLearnable, setOnlyLearnable] = useState(true);
   const [onlySelling, setOnlySelling] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'profit', dir: -1 });
   const searchId = useId();
 
   const summary = useMemo(() => summarize(body.rows, skill), [body.rows, skill]);
   const rows = useMemo(
-    () => sortRecipes(filterRecipes(body.rows, { query, skill, source, onlyLearnable, onlySelling }), sort.key, sort.dir),
-    [body.rows, query, skill, source, onlyLearnable, onlySelling, sort],
+    () => sortRecipes(filterRecipes(body.rows, { query, skill, sources, onlyLearnable, onlySelling }), sort.key, sort.dir),
+    [body.rows, query, skill, sources, onlyLearnable, onlySelling, sort],
   );
   const partner = body.profession.fedBy[0];
 
@@ -174,8 +174,17 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
           <SkillInput label="Skill up to" value={skill} onChange={setSkill} />
           <fieldset className="group">
             <legend className="sr-only">How the recipe is learned</legend>
+            <button type="button" className="btn" aria-pressed={sources.size === 0} onClick={() => setSources(new Set())}>
+              All
+            </button>
             {SOURCES.map(([key, label]) => (
-              <button key={key} type="button" className="btn" aria-pressed={source === key} onClick={() => setSource(key)}>
+              <button
+                key={key}
+                type="button"
+                className="btn"
+                aria-pressed={sources.has(key)}
+                onClick={() => setSources(toggled(sources, key))}
+              >
                 {label}
               </button>
             ))}
@@ -350,4 +359,11 @@ function learnNote(r: RecipeRow) {
       {l.costSource === 'classic' ? <ClassicTag /> : null}
     </>
   );
+}
+
+/** `set` with `key` added, or removed when it was there. */
+function toggled<T>(set: ReadonlySet<T>, key: T): ReadonlySet<T> {
+  const next = new Set(set);
+  if (!next.delete(key)) next.add(key);
+  return next;
 }
