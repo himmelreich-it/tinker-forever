@@ -43,7 +43,7 @@ const rows = [
 ];
 
 describe('filterRecipes', () => {
-  const base: RecipeFilters = { query: '', skill: 300, source: 'all', onlyLearnable: false, onlySelling: false };
+  const base: RecipeFilters = { query: '', skill: 300, sources: new Set(), onlyLearnable: false, onlySelling: false };
   const names = (f: Partial<RecipeFilters>) => filterRecipes(rows, { ...base, ...f }).map((r) => r.name);
 
   it('matches recipe and material names', () => {
@@ -54,8 +54,12 @@ describe('filterRecipes', () => {
     expect(names({ query: 'walk on' })).toEqual(['Swim']);
   });
   it('filters by how the recipe is learned', () => {
-    expect(names({ source: 'vendor' })).toEqual(['Swiftness']);
-    expect(names({ source: 'hard' })).toEqual(['Swim']);
+    expect(names({ sources: new Set(['vendor']) })).toEqual(['Swiftness']);
+    expect(names({ sources: new Set(['hard']) })).toEqual(['Swim']);
+  });
+  it('combines several learn sources', () => {
+    expect(names({ sources: new Set(['vendor', 'hard']) })).toEqual(['Swiftness', 'Swim']);
+    expect(names({ sources: new Set(['trainer', 'vendor']) })).toEqual(['Minor Healing', 'Swiftness', 'Wisdom', 'Healing']);
   });
   it('hides recipes above your skill and slow sellers', () => {
     expect(names({ skill: 60, onlyLearnable: true })).toEqual(['Minor Healing', 'Swiftness']);

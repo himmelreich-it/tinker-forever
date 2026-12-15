@@ -1,13 +1,15 @@
 import type { RecipeRow } from '../../../src/shared/api.ts';
 import { aboveSkill, learnableAt, skillColour } from '../../../src/shared/skill.ts';
 
-export type SourceFilter = 'all' | 'trainer' | 'vendor' | 'hard';
+/** How a recipe is learned, as the list filters it: quests and drops count as one ("hard"). */
+export type SourceFilter = 'trainer' | 'vendor' | 'hard';
 export type SortKey = 'name' | 'skill' | 'profit' | 'sold';
 
 export interface RecipeFilters {
   query: string;
   skill: number;
-  source: SourceFilter;
+  /** The learn sources to show; empty shows every recipe, whatever its source. */
+  sources: ReadonlySet<SourceFilter>;
   onlyLearnable: boolean;
   onlySelling: boolean;
 }
@@ -23,14 +25,20 @@ export function filterRecipes(rows: RecipeRow[], f: RecipeFilters): RecipeRow[] 
   return rows.filter((r) => {
     const texts = [r.name, ...r.reagents.map((g) => g.name ?? ''), ...(r.effects ?? []).map((e) => e.text)];
     if (q && !texts.some((t) => searchable(t).includes(q))) return false;
-    const kind = r.learn?.kind;
-    if (f.source === 'trainer' && kind !== 'trainer') return false;
-    if (f.source === 'vendor' && kind !== 'vendor') return false;
-    if (f.source === 'hard' && kind !== 'quest' && kind !== 'drop') return false;
+    const source = sourceOf(r);
+    if (f.sources.size > 0 && (source === null || !f.sources.has(source))) return false;
     if (f.onlyLearnable && aboveSkill(r.skill, f.skill)) return false;
     if (f.onlySelling && (r.soldPerDay ?? 0) < SELLS_PER_DAY) return false;
     return true;
   });
+}
+
+/** Which source filter a recipe falls under; null when our faction has no known way to learn it. */
+function sourceOf(r: RecipeRow): SourceFilter | null {
+  const kind = r.learn?.kind;
+  if (kind === 'trainer' || kind === 'vendor') return kind;
+  if (kind === 'quest' || kind === 'drop') return 'hard';
+  return null;
 }
 
 /** Sort; unknown values (null) always go last, whichever the direction. */
