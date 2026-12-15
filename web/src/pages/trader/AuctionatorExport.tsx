@@ -7,15 +7,17 @@ import { AUCTIONATOR_LIST } from './auctionator.ts';
  */
 export function AuctionatorExport({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  // Which text the last copy was of: the page reloads the tips every few minutes.
+  const [copy, setCopy] = useState<{ text: string; ok: boolean } | null>(null);
+  const copied = copy?.text === text ? copy.ok : null;
   const id = useId();
   const canCopy = typeof navigator !== 'undefined' && navigator.clipboard !== undefined;
-  const copy = async () => {
+  const toClipboard = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied('yes');
+      setCopy({ text, ok: true });
     } catch {
-      setCopied('no');
+      setCopy({ text, ok: false });
     }
   };
   return (
@@ -27,7 +29,7 @@ export function AuctionatorExport({ text }: { text: string }) {
         aria-controls={id}
         onClick={() => {
           setOpen(!open);
-          setCopied(null);
+          setCopy(null);
         }}
       >
         Auctionator list
@@ -44,11 +46,11 @@ export function AuctionatorExport({ text }: { text: string }) {
           </p>
           {canCopy ? (
             <div className="group">
-              <button type="button" className="btn" onClick={copy}>
+              <button type="button" className="btn" onClick={toClipboard}>
                 Copy
               </button>
               <span role="status" className="muted">
-                {copied === 'yes' ? 'Copied.' : copied === 'no' ? 'Couldn’t copy: select the text and copy it instead.' : ''}
+                {copied === true ? 'Copied.' : copied === false ? 'Couldn’t copy: select the text and copy it instead.' : ''}
               </span>
             </div>
           ) : null}
