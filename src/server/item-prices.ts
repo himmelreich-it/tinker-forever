@@ -1,6 +1,7 @@
 /** One item's AH price history at the main house. */
 import type { Db } from '../db/client.ts';
 import { listingStats } from '../domain/listing-stats.ts';
+import { hourlyCutoff } from '../domain/retention.ts';
 import type { PriceDays, PricePoint } from '../shared/api.ts';
 import { loadMarket, type Market } from './market.ts';
 import { loadItems } from './queries.ts';
@@ -69,10 +70,13 @@ export async function itemPrices(sql: Db, itemId: number, days: PriceDays, now: 
     return { at: r.fetched_at.getTime(), units, copper };
   });
 
+  // Before this the hourly sales are rolled up and gone: a window reaching back there would cover less than it says.
+  const kept = hourlyCutoff(now).getTime();
   const points: PricePoint[] = [];
   rows.forEach((r, i) => {
     const at = r.fetched_at.getTime();
     if (at <= since.getTime()) return;
+    const covered = at - PAID_WINDOW_MS >= kept;
     let units = 0;
     let copper = 0;
     let recorded = false;
@@ -103,7 +107,7 @@ export async function itemPrices(sql: Db, itemId: number, days: PriceDays, now: 
       avg: derived.avg,
       p90: derived.p90,
       listed: r.quantity ?? 0,
-      paid: recorded && units > 0 ? Math.round(copper / units) : null,
+      paid: covered && recorded && units > 0 ? Math.round(copper / units) : null,
     });
   });
   return { item, points, settings, market };

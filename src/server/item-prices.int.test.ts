@@ -15,6 +15,24 @@ beforeAll(async () => {
   db = await createTestDb(inject('templateDb'));
   await setSetting(db.sql, 'houses', [{ id: 110, name: 'Alliance' }]);
   await db.sql`insert into items (id, name, quality) values (5, 'Peacebloom', 1), (6, 'Silverleaf', 1)`;
+  // Within 30 days, but the 24 hours before reach where hourly sales are rolled up and gone.
+  await writeAggregatedSnapshot(db.sql, {
+    house: 110,
+    fetchedAt: new Date('2026-11-01T18:00:00Z'),
+    salesWindowS: 3600,
+    prices: [{ itemId: 5, minPrice: 80, quantity: 10 }],
+    sales: [{ itemId: 5, soldQty: 1, byPrice: [[80, 1, 0]] }],
+    salesByPrice: true,
+  });
+  // The first day with all 24 hours before it kept.
+  await writeAggregatedSnapshot(db.sql, {
+    house: 110,
+    fetchedAt: new Date('2026-11-02T06:00:00Z'),
+    salesWindowS: 3600,
+    prices: [{ itemId: 5, minPrice: 85, quantity: 10 }],
+    sales: [{ itemId: 5, soldQty: 1, byPrice: [[85, 1, 0]] }],
+    salesByPrice: true,
+  });
   // Too old for the 7 days, but within 30.
   await writeAggregatedSnapshot(db.sql, {
     house: 110,
@@ -97,7 +115,8 @@ describe('GET /api/items/:id/prices', () => {
   it('goes back 30 days by default', async () => {
     const body = await get('/api/items/5/prices');
     expect(body.days).toBe(30);
-    expect(body.points.map((p) => p.min)).toEqual([90, 100, null, 110]);
+    expect(body.points.map((p) => p.min)).toEqual([80, 85, 90, 100, null, 110]);
+    expect(body.points.map((p) => p.paid)).toEqual([null, 83, null, null, 120, 130]); // (80 + 85) / 2;
   });
 
   it('answers for a known item never listed, with nothing in it', async () => {

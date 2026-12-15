@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatMoney } from '../../src/shared/money.ts';
+import { yRange } from './chart-scale.ts';
 
 export interface Series {
   name: string;
@@ -65,12 +66,7 @@ export function LineChart({ title, series, start, cap }: { title: string; series
   const known = series.flatMap((s) => s.points.flatMap(([, v]) => (v === null ? [] : [v])));
   if (times.length < 2 || known.length === 0) return <p className="muted">Nothing to draw yet: it needs at least two hours.</p>;
   const values = start === undefined ? known : [start, ...known];
-  const top = Math.min(Math.max(...values), cap ?? Number.POSITIVE_INFINITY);
-  const bottom = Math.min(...values);
-  const pad = Math.max((top - bottom) * 0.08, top * 0.02, 1);
-  const lo = Math.max(0, bottom - pad);
-  const hi = top + pad;
-  const cut = cap !== undefined && Math.max(...values) > cap;
+  const { lo, hi, cut } = yRange(values, cap);
   const t0 = times[0] ?? 0;
   const t1 = times.at(-1) ?? 1;
   const x = (t: number) => M.left + ((t - t0) / (t1 - t0)) * (width - M.left - M.right);
