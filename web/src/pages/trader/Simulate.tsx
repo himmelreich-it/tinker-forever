@@ -3,8 +3,8 @@ import type { PriceSource, RaceResponse, SimulationResponse, SimulationSources }
 import { formatMoney, parseMoney } from '../../../../src/shared/money.ts';
 import type { TradingSettings } from '../../../../src/shared/trading.ts';
 import { putSettings, send, useApi } from '../../api.ts';
+import { LineChart } from '../../LineChart.tsx';
 import { Ago, Failed, Loading, Money, ScrollBox } from '../../ui.tsx';
-import { LineChart } from './LineChart.tsx';
 import { type Knobs, knobsOf, RuleFields } from './RuleFields.tsx';
 
 /** Fixed per series, so a colour always means the same one (checked for colour blindness on this background). */

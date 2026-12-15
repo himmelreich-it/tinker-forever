@@ -743,6 +743,11 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
       listed,
     ]),
   ];
+  // Listing stats above the cheapest price, spreading out a little now and then.
+  const sampleStats = (p: number, id: number, age: number) => {
+    const spread = 1 + 0.08 * Math.abs(wobble(id + 2, age));
+    return { medianPrice: Math.round(p * 1.12 * spread), avgPrice: Math.round(p * 1.16 * spread), p90Price: Math.round(p * 1.4 * spread) };
+  };
   const usualPrice = new Map(TRADE_GOODS.map(([id, , , price]) => [id, price]));
   const latest = now.getTime() - 12 * 60_000;
   const owed = new Map<number, number>();
@@ -783,6 +788,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
           itemId: id,
           minPrice: p,
           p10Price: Math.round(p * 1.04),
+          ...sampleStats(p, id, age),
           quantity: Math.max(1, Math.round(listed * (1 + 0.2 * wobble(id + 1, age)))),
           auctions: Math.ceil(listed / 5),
           levels: sampleLevels(p, listed),
@@ -795,6 +801,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
               itemId: id,
               minPrice: price,
               p10Price: Math.round(price * 1.04),
+              ...sampleStats(price, id, age),
               quantity: listed,
               auctions: Math.ceil(listed / 5),
               levels: sampleLevels(price, listed),

@@ -58,6 +58,12 @@ describe('aggregatePrices', () => {
     const book = orderBook([l(1, 7, 1, 10), l(2, 7, 9, 50), l(3, 7, 90, 80)]);
     expect(aggregatePrices(book)).toMatchObject([{ itemId: 7, minPrice: 10, p10Price: 50, quantity: 100, auctions: 3 }]);
   });
+
+  it('gives the median, p90 and average over every listing', () => {
+    const book = orderBook([l(1, 7, 1, 10), l(2, 7, 9, 50), l(3, 7, 90, 80)]);
+    // Cheapest 90 units: 1×10 + 9×50 + 80×80 = 6860, / 90 = 76.
+    expect(aggregatePrices(book)).toMatchObject([{ medianPrice: 80, p90Price: 80, avgPrice: 76 }]);
+  });
 });
 
 describe('estimateSales', () => {
