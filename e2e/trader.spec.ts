@@ -45,6 +45,27 @@ test('trader: what to buy, buying it, selling it', async ({ page }) => {
   await expect(rules).toContainText('+16s'); // 10 × (11s 40c − 9s 80c)
 });
 
+test('trader: the buy tips as an Auctionator shopping list', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/trader');
+  const buy = page.getByRole('region', { name: 'Buy now' });
+  await expect(buy).toContainText('Runecloth');
+  await buy.getByRole('button', { name: 'Auctionator list' }).click();
+  const field = buy.getByLabel('Paste this into Auctionator');
+  const text = await field.inputValue();
+  expect(text).toMatch(/^Tinker Forever\^"/);
+  // An exact search for each tip, with the most to pay in gold and how many to buy.
+  expect(text).toMatch(/\^"Runecloth";;;;;;;;;\d+\.\d{5};;#;;\d+(\^|$)/);
+  expect(text).toContain('"Heavy Leather";');
+  await expectNoSidewaysScroll(page);
+  await screenshot(page, 'trader-auctionator');
+  await expectAccessible(page);
+
+  await buy.getByRole('button', { name: 'Copy' }).click();
+  await expect(buy.getByRole('status')).toHaveText('Copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+});
+
 test('trader: the rules change the list, and hidden items can come back', async ({ page }) => {
   await page.goto('/trader');
   const buy = page.getByRole('region', { name: 'Buy now' });
@@ -56,6 +77,7 @@ test('trader: the rules change the list, and hidden items can come back', async 
   await expect(buy).toContainText('Runecloth');
   await buy.getByRole('button', { name: 'Hide Runecloth' }).click();
   await expect(buy).toContainText('Nothing fits your rules right now.');
+  await expect(buy.getByRole('button', { name: 'Auctionator list' })).toHaveCount(0);
   await page.reload();
   await expect(rules.getByLabel('Price drop')).toHaveValue('16');
   await rules.getByRole('button', { name: 'Show Runecloth again' }).click();
