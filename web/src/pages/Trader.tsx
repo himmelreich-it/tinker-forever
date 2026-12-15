@@ -4,6 +4,8 @@ import { formatMoney, parseMoney } from '../../../src/shared/money.ts';
 import type { TradingSettings } from '../../../src/shared/trading.ts';
 import { putSettings, send, useApi } from '../api.ts';
 import { Ago, approxPerDay, DataBanner, Failed, Loading, Money, ScrollBox, SnapshotLine } from '../ui.tsx';
+import { AuctionatorExport } from './trader/AuctionatorExport.tsx';
+import { auctionatorList } from './trader/auctionator.ts';
 import { knobsOf, RuleFields } from './trader/RuleFields.tsx';
 import { Simulate } from './trader/Simulate.tsx';
 
@@ -84,12 +86,14 @@ type Act = (change: () => Promise<void>) => Promise<boolean>;
 function Buy({ t, act }: { t: TraderResponse; act: Act }) {
   const [buying, setBuying] = useState<number | null>(null);
   const ready = !t.stale && t.hoursToGo === 0;
+  const list = ready ? auctionatorList(t.tips) : null;
   return (
     <section className="panel" aria-labelledby="h-buy">
       <div className="panel-head">
         <h2 id="h-buy" className="h">
           Buy now
         </h2>
+        {list ? <AuctionatorExport text={list} /> : null}
       </div>
       {t.hoursToGo > 0 ? (
         <p className="empty muted">
