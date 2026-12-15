@@ -9,9 +9,11 @@ export interface AggregatedSnapshot {
   /** Seconds since the previous snapshot when sales were estimated; null for none. */
   salesWindowS: number | null;
   prices: { itemId: number; minPrice: number; p10Price?: number; quantity: number; auctions?: number; levels?: [number, number][] }[];
-  sales?: { itemId: number; soldQty: number; expiredQty?: number; byPrice?: [number, number, number][] }[];
+  sales?: { itemId: number; soldQty: number; expiredQty?: number; byPrice?: [number, number, number][]; postedQty?: number }[];
   /** Whether `sales` say at what price (an item without any then sold nothing). */
   salesByPrice?: boolean;
+  /** Whether `sales` say what was newly posted (an item without any then had nothing posted). */
+  postedRecorded?: boolean;
   bytes?: number | null;
 }
 
@@ -26,9 +28,10 @@ export async function writeAggregatedSnapshot(sql: Db, s: AggregatedSnapshot): P
 /** Same as writeAggregatedSnapshot, inside a transaction the caller holds. */
 export async function insertAggregatedSnapshot(tx: Tx, s: AggregatedSnapshot): Promise<number> {
   const [snap] = await tx<{ id: number }[]>`
-    insert into ah_snapshots (house, fetched_at, n_auctions, n_items, bytes, sales_window_s, sales_by_price)
+    insert into ah_snapshots (house, fetched_at, n_auctions, n_items, bytes, sales_window_s, sales_by_price, posted_window_s)
     values (${s.house}, ${s.fetchedAt}::timestamptz, ${s.prices.reduce((n, p) => n + (p.auctions ?? 1), 0)},
-      ${s.prices.length}, ${s.bytes ?? null}, ${s.salesWindowS}, ${s.salesByPrice ?? false})
+      ${s.prices.length}, ${s.bytes ?? null}, ${s.salesWindowS}, ${s.salesByPrice ?? false},
+      ${s.postedRecorded ? s.salesWindowS : null})
     returning id`;
   const id = snap?.id;
   if (id === undefined) throw new Error('snapshot insert returned no id');
@@ -49,6 +52,7 @@ export async function insertAggregatedSnapshot(tx: Tx, s: AggregatedSnapshot): P
     item_id: e.itemId,
     sold_qty: e.soldQty,
     expired_qty: e.expiredQty ?? 0,
+    posted_qty: e.postedQty ?? null,
     sure_qty: e.byPrice ? e.byPrice.reduce((n, [, sure]) => n + sure, 0) : null,
     by_price: e.byPrice ? e.byPrice.flat() : null,
   }));

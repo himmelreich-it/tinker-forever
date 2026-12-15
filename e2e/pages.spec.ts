@@ -72,6 +72,8 @@ test('recipe page: what it makes, and where every ingredient comes from', async 
   await page.locator('tbody').getByRole('link', { name: 'Minor Healing Potion', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Minor Healing Potion' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Summary' })).toContainText('14s 80c');
+  await expect(page.getByText('Use: Heals you for about 100 health.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Summary' })).toContainText(/\d+ sure · ~9\d posted · 120 listed now/);
 
   const item = (name: string) => page.getByRole('listitem', { name, exact: true });
   await expect(item('Peacebloom')).toContainText('Gather at skill 1');
@@ -108,6 +110,15 @@ test('recipe page: what it makes, and where every ingredient comes from', async 
     .first()
     .click();
   await expect(item('Swiftthistle')).toContainText('Sometimes from Mageroyal');
+});
+
+test('by skill level: says what the recipes make does', async ({ page }) => {
+  await page.goto('/skills/alchemy');
+  await page.getByRole('slider').fill('140');
+  await expect(page.getByRole('region', { name: 'Make now for profit' })).toContainText('Use: Heals you for about 300 health.');
+  await expect(page.getByRole('region', { name: 'Opens in the next' })).toContainText('Use: Heals you for about 500 health.');
+  await page.getByRole('link', { name: 'Swiftness Potion, learnable at 60' }).hover();
+  await expect(page.getByRole('tooltip')).toContainText('Use: You run half again as fast for 15 seconds.');
 });
 
 test('gathering: raw value against the best crafted use, and where to find it', async ({ page }) => {

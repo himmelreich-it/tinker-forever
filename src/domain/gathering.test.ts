@@ -23,14 +23,18 @@ function recipe(id: number, ahNet: number | null, reagents: [number, number, num
     ahNet,
     profitAh: null,
     profitVendor: null,
+    effects: null,
     soldPerDay: null,
+    surePerDay: null,
+    postedPerDay: null,
     listed: null,
     learn: null,
     sources: [],
   };
 }
 
-const market = (price: number) => new Map<number, MarketInfo>([[BRIAR, { minPrice: price, quantity: 10, soldPerDay: 5 }]]);
+const market = (price: number) =>
+  new Map<number, MarketInfo>([[BRIAR, { minPrice: price, quantity: 10, soldPerDay: 5, surePerDay: null, postedPerDay: null }]]);
 const options = { ahCutPct: 5, hasSnapshot: true };
 
 describe('gatherRows', () => {

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { fakeForeverDb } from '../../../test/fake-foreverdb.ts';
 import { createTestDb, type TestDb } from '../../../test/pg.ts';
 import { BudgetExhausted, ForeverDbApi, ForeverDbUnavailable } from './client.ts';
-import { currentBuild, fillVendorPrices, syncProfession, syncVendors } from './sync.ts';
+import { currentBuild, fillVendorPrices, syncItemEffects, syncProfession, syncVendors } from './sync.ts';
 
 let db: TestDb;
 beforeAll(async () => {
@@ -202,6 +202,36 @@ describe('ForeverDB sync', () => {
     await db.sql`update items set foreverdb_checked_at = now() - interval '8 days' where id = 2447`;
     fake.priceless.delete(2447);
     expect(await fillVendorPrices(db.sql, client, 10)).toBe('1 looked up, 1 sell prices filled');
+  });
+
+  it('looks up what crafted items do once per game build, and leaves their prices alone', async () => {
+    await db.sql`update items set vendor_sell = 5000, vendor_sell_source = 'blizzard' where id = 118`;
+    const { client, fake } = api();
+    fake.missingItems.add(999);
+    expect(await syncItemEffects(db.sql, client, 'b1', 2)).toBe('2 looked up, 1 effects known');
+    expect(await syncItemEffects(db.sql, client, 'b1', 10)).toBe('1 looked up, 1 effects known');
+    expect(await syncItemEffects(db.sql, client, 'b1', 10)).toBe('0 looked up, 0 effects known');
+    expect(fake.calls.toSorted()).toEqual(['/items/118', '/items/3390', '/items/999']); // products, no materials
+    const rows = () => db.sql`select id, effects, vendor_sell, vendor_sell_source from items where id in (118, 999) order by id`;
+    expect(await rows()).toMatchObject([
+      { id: 118, effects: [{ trigger: 'use', text: 'Does thing 118.' }], vendor_sell: 5000, vendor_sell_source: 'blizzard' },
+      { id: 999, effects: null },
+    ]);
+
+    // A new build asks again; an item gone from ForeverDB keeps its text, and an unknown build asks nothing.
+    fake.missingItems.add(118);
+    expect(await syncItemEffects(db.sql, client, null, 10)).toBe('0 looked up, 0 effects known');
+    expect(await syncItemEffects(db.sql, client, 'b2', 10)).toBe('3 looked up, 1 effects known');
+    expect((await rows())[0]).toMatchObject({ effects: [{ text: 'Does thing 118.' }] });
+
+    // A week later it asks again for what is still unknown.
+    await db.sql`update items set effects_checked_at = now() - interval '8 days'`;
+    fake.missingItems.clear();
+    expect(await syncItemEffects(db.sql, client, 'b2', 10)).toBe('1 looked up, 1 effects known');
+
+    // An item that fails doesn't hold up the others.
+    fake.failingItems.add(118);
+    expect(await syncItemEffects(db.sql, client, 'b3', 10)).toBe('3 looked up, 2 effects known, 1 failed');
   });
 
   it('waits out a short 429, gives up on a long one, and stops at the daily budget', async () => {

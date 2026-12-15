@@ -549,6 +549,24 @@ function reagentId(ref: string | number): number {
   return typeof ref === 'number' ? ref : herb(ref);
 }
 
+/** What the sample potions do, made up. Mana Well is left out: unknown. */
+const EFFECTS: Record<string, string> = {
+  'Minor Healing Potion': 'Heals you for about 100 health.',
+  "Elixir of Lion's Strength": 'Makes you 4 Strength stronger for an hour.',
+  'Elixir of Minor Defense': 'Adds 50 armor for an hour.',
+  "Weak Troll's Blood Potion": 'Heals you for 2 health every few seconds for an hour.',
+  'Minor Mana Potion': 'Gives back about 150 mana.',
+  'Elixir of Minor Agility': 'Makes you 4 Agility nimbler for an hour.',
+  'Lesser Healing Potion': 'Heals you for about 150 health.',
+  'Swiftness Potion': 'You run half again as fast for 15 seconds.',
+  'Elixir of Wisdom': 'Makes you 6 Intellect brighter for an hour.',
+  'Swim Speed Potion': 'You swim twice as fast for 20 seconds.',
+  'Healing Potion': 'Heals you for about 300 health.',
+  'Lesser Mana Potion': 'Gives back about 300 mana.',
+  'Greater Healing Potion': 'Heals you for about 500 health.',
+  'Elixir of Agility': 'Makes you 15 Agility nimbler for an hour.',
+};
+
 /** Every table that holds fetched or derived data (not settings or professions). */
 async function clearData(sql: Db): Promise<void> {
   await sql`truncate ah_snapshots, ah_auctions, alert_state, job_runs, items, recipes, gather_nodes,
@@ -610,6 +628,10 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
     })),
   ];
   await upsertItems(sql, items);
+  for (const [, name, id] of POTIONS) {
+    const text = EFFECTS[name];
+    if (text) await sql`update items set effects = ${sql.json([{ trigger: 'use', text }])}, effects_checked_at = now() where id = ${id}`;
+  }
 
   await replaceRecipes(
     sql,
@@ -728,7 +750,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
     for (let h = HOURS - 1; h >= 0; h--) {
       const at = new Date(latest - h * 3600_000);
       const age = HOURS - 1 - h; // 0 for the oldest snapshot
-      const sales: { itemId: number; soldQty: number; byPrice: [number, number, number][] }[] = [];
+      const sales: { itemId: number; soldQty: number; byPrice: [number, number, number][]; postedQty: number }[] = [];
       if (age > 0) {
         for (const [id, price, sold] of market) {
           const due = (owed.get(id) ?? 0) + (sold / 24) * (1 + 0.5 * wobble(id, age));
@@ -740,6 +762,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
             sales.push({
               itemId: id,
               soldQty: whole,
+              postedQty: whole * 2,
               byPrice: [
                 [Math.round(p * 1.03), high, Math.ceil(whole / 4)],
                 [Math.round(p * 0.97), whole - high, 0],
@@ -785,6 +808,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
         prices: exact,
         sales,
         salesByPrice: age > 0,
+        postedRecorded: age > 0,
       });
     }
   });

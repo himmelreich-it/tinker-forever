@@ -22,6 +22,8 @@ export interface FakeForeverDb {
   shortVendorList: boolean;
   /** Item ids ForeverDB answers 404 for. */
   missingItems: Set<number>;
+  /** Item ids ForeverDB answers 500 for. */
+  failingItems: Set<number>;
   /** Item ids ForeverDB has no sell price for. */
   priceless: Set<number>;
 }
@@ -211,6 +213,7 @@ export function fakeForeverDb(): FakeForeverDb {
     shortVendorList: false,
     brokenVendorPage: false,
     missingItems: new Set(),
+    failingItems: new Set(),
     priceless: new Set(),
     fetch: (async (input: string | URL, init?: RequestInit) => {
       const url = new URL(String(input));
@@ -330,11 +333,19 @@ export function fakeForeverDb(): FakeForeverDb {
         return json({ data: VENDORS, meta: { ...meta, total, limit: 100, offset: 0 } });
       }
       const item = /^\/items\/(\d+)$/.exec(path);
+      if (item && fake.failingItems.has(Number(item[1]))) return json({ error: 'oops' }, 500);
       if (item && fake.missingItems.has(Number(item[1]))) return json({ error: 'not_found' }, 404);
       if (item) {
         const id = Number(item[1]);
         return json({
-          data: { id, name: `Item ${id}`, quality: 'Common', qualityId: 1, sellPrice: fake.priceless.has(id) ? null : id % 97 },
+          data: {
+            id,
+            name: `Item ${id}`,
+            quality: 'Common',
+            qualityId: 1,
+            sellPrice: fake.priceless.has(id) ? null : id % 97,
+            effects: [{ trigger: 'use', triggerId: 0, spellId: 1, text: `Does thing ${id}.` }],
+          },
           meta,
         });
       }

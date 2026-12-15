@@ -8,7 +8,7 @@ import { listProfessions } from '../server/queries.ts';
 import { loadSettings, mainHouse, type Settings } from '../server/settings.ts';
 import { BlizzardApi } from './blizzard.ts';
 import { ForeverDbApi, ForeverDbUnavailable } from './foreverdb/client.ts';
-import { currentBuild, fillVendorPrices, syncProfession, syncVendors } from './foreverdb/sync.ts';
+import { currentBuild, fillVendorPrices, syncItemEffects, syncProfession, syncVendors } from './foreverdb/sync.ts';
 import { runJob } from './jobs.ts';
 import { runPaperTrades } from './paper.ts';
 import { pruneHistory } from './retention.ts';
@@ -17,6 +17,9 @@ import type { Notify } from './telegram.ts';
 
 /** ForeverDB item lookups per round, to fill vendor sell prices Blizzard lacks. */
 const VENDOR_GAPS_PER_ROUND = 200;
+
+/** ForeverDB item lookups per round, for what crafted items do. */
+const EFFECTS_PER_ROUND = 200;
 
 export interface RoundDeps {
   sql: Db;
@@ -102,8 +105,13 @@ async function syncForeverDb(deps: RoundDeps, settings: Settings, log: (line: st
     message: await syncVendors(deps.sql, api, build.result),
   }));
   if (!vendors.ok && vendors.error instanceof ForeverDbUnavailable) return;
-  await runJob(deps.sql, 'foreverdb:items', async () => ({
+  const prices = await runJob(deps.sql, 'foreverdb:items', async () => ({
     result: null,
     message: await fillVendorPrices(deps.sql, api, VENDOR_GAPS_PER_ROUND),
+  }));
+  if (!prices.ok && prices.error instanceof ForeverDbUnavailable) return;
+  await runJob(deps.sql, 'foreverdb:effects', async () => ({
+    result: null,
+    message: await syncItemEffects(deps.sql, api, build.result, EFFECTS_PER_ROUND),
   }));
 }

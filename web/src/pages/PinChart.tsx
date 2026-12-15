@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { RecipeRow } from '../../../src/shared/api.ts';
 import { MAX_SKILL } from '../skill.ts';
 import { approxPerDay, Money, SkillBar } from '../ui.tsx';
+import { Effect } from './Effect.tsx';
 import { recipePath } from './RecipeLink.tsx';
 import { learnText } from './recipes-logic.ts';
 
@@ -159,6 +160,7 @@ function RecipeCard({ r }: { r: RecipeRow }) {
       <div className={`q${r.quality ?? 1}`} style={{ fontWeight: 700, fontSize: 16 }}>
         {r.name}
       </div>
+      <Effect r={r} />
       <SkillBar skill={r.skill} />
       <div style={{ fontSize: 13 }}>
         {r.reagents.map((g) => `${g.quantity > 1 ? `${g.quantity} ` : ''}${g.name ?? `Item ${g.itemId}`}`).join(', ')}
@@ -170,6 +172,8 @@ function RecipeCard({ r }: { r: RecipeRow }) {
         <Money copper={r.cost} />
         <span className="muted">Sold per day</span>
         <span>{approxPerDay(r.soldPerDay)}</span>
+        <span className="muted">Posted per day</span>
+        <span>{approxPerDay(r.postedPerDay)}</span>
       </div>
       <div className="muted" style={{ fontSize: 13 }}>
         {learnText(r)}

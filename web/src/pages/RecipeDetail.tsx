@@ -4,7 +4,8 @@ import type { Ingredient, IngredientVendor, RecipeResponse, RecipeSource } from 
 import { formatChance } from '../../../src/shared/gathering.ts';
 import { useApi } from '../api.ts';
 import { useSkill } from '../skill.ts';
-import { approxPerDay, ClassicTag, DataBanner, Failed, Loading, Money, SkillBar, SnapshotLine, soldColour } from '../ui.tsx';
+import { approxPerDay, ClassicTag, DataBanner, Failed, Loading, Money, perDay, SkillBar, SnapshotLine, soldColour } from '../ui.tsx';
+import { Effect } from './Effect.tsx';
 import { RecipeLink } from './RecipeLink.tsx';
 import { LEARN_LABEL, stateText } from './recipes-logic.ts';
 
@@ -37,6 +38,7 @@ function RecipePage({ slug, id }: { slug: string; id: string }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <SnapshotLine data={data} prefix={`${profession.name} recipe`} />
           <h1 className={`q${r.quality ?? 1}`}>{r.name}</h1>
+          <Effect r={r} />
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
             <Link to={`/recipes/${slug}`}>All {profession.name} recipes</Link>
             <Link to={`/skills/${slug}`}>By skill level</Link>
@@ -65,7 +67,8 @@ function RecipePage({ slug, id }: { slug: string; id: string }) {
         <Card label="Sold per day">
           <div style={{ fontSize: 22, fontWeight: 700, color: soldColour(r.soldPerDay) }}>{approxPerDay(r.soldPerDay)}</div>
           <div className="muted" style={{ fontSize: 13 }}>
-            {r.listed ?? '?'} listed now
+            {r.surePerDay === null ? '' : `${perDay(r.surePerDay)} sure · `}
+            {approxPerDay(r.postedPerDay)} posted · {r.listed ?? '?'} listed now
           </div>
         </Card>
         <Card label="Skill">

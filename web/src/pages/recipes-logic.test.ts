@@ -14,6 +14,7 @@ function row(
     name,
     itemId: orange,
     quality: 1,
+    effects: name === 'Swim' ? [{ trigger: 'use', text: 'Walk \u2063\u200bon Water.' }] : null,
     makes: { min: 1, max: 1 },
     skill: { orange, yellow: orange + 30, green: orange + 50, grey: orange + 70, source: 'forever' },
     reagents: [{ itemId: 1, name: 'Peacebloom', quantity: 1, unitPrice: 10, priceFrom: 'ah' }],
@@ -25,6 +26,8 @@ function row(
     profitAh,
     profitVendor: null,
     soldPerDay,
+    surePerDay: null,
+    postedPerDay: null,
     listed: 0,
     learn: { kind, faction: null, cost: 0, costSource: 'forever', limitedStock: false, note: null, difficulty: 'easy' },
     sources: [],
@@ -46,6 +49,9 @@ describe('filterRecipes', () => {
   it('matches recipe and material names', () => {
     expect(names({ query: 'heal' })).toEqual(['Minor Healing', 'Healing']);
     expect(names({ query: 'peace' })).toHaveLength(5);
+  });
+  it('matches what the product does', () => {
+    expect(names({ query: 'walk on' })).toEqual(['Swim']);
   });
   it('filters by how the recipe is learned', () => {
     expect(names({ source: 'vendor' })).toEqual(['Swiftness']);

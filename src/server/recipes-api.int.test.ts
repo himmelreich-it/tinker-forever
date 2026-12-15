@@ -24,6 +24,7 @@ beforeAll(async () => {
     { id: VIAL, name: 'Empty Vial', quality: 1, vendorBuy: 4 },
     { id: POTION, name: 'Minor Healing Potion', quality: 1, vendorSell: 5, vendorSellSource: 'blizzard' },
   ]);
+  await db.sql`update items set effects = '[{"trigger": "use", "text": "Heals you."}]' where id = ${POTION}`;
   await replaceRecipes(db.sql, 'alchemy', [
     {
       id: 2330,
@@ -55,7 +56,11 @@ beforeAll(async () => {
         { itemId: PEACEBLOOM, minPrice: 1000 + h, quantity: 50 },
         { itemId: POTION, minPrice: h === -1 ? 1 : 4000, quantity: 20 },
       ],
-      sales: h === 5 ? [] : [{ itemId: POTION, soldQty: 2 }],
+      // Only the newest three past snapshots recorded what was posted and surely sold.
+      sales:
+        h === 5 ? [] : h > 2 ? [{ itemId: POTION, soldQty: 2 }] : [{ itemId: POTION, soldQty: 2, byPrice: [[4000, 1, 1]], postedQty: 3 }],
+      salesByPrice: h <= 2,
+      postedRecorded: h <= 2,
     });
   }
   app = await buildApp({ sql: db.sql, now: () => NOW });
@@ -95,6 +100,11 @@ describe('GET /api/professions/:slug/recipes', () => {
     });
     // 10 sold over 5 hours of observed history
     expect(potion?.soldPerDay).toBeCloseTo(48);
+    // 3 surely sold and 9 posted, over the 3 hours that recorded it
+    expect(potion?.surePerDay).toBeCloseTo(24);
+    expect(potion?.postedPerDay).toBeCloseTo(72);
+    expect(potion?.effects).toEqual([{ trigger: 'use', text: 'Heals you.' }]);
+    expect(wisdom?.effects).toBeNull();
 
     // Unknown material, Horde-only recipe, Classic skill values: all reported, nothing invented.
     expect(wisdom).toMatchObject({ cost: null, profitAh: null, listed: 0, learn: null, skill: { source: 'classic' } });
