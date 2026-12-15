@@ -5,6 +5,7 @@ import { skillColour } from '../../../src/shared/skill.ts';
 import { useApi } from '../api.ts';
 import { MAX_SKILL, useSkill } from '../skill.ts';
 import { approxPerDay, ClassicTag, DataBanner, Failed, Loading, Money } from '../ui.tsx';
+import { Effect } from './Effect.tsx';
 import { PinChart } from './PinChart.tsx';
 import { RecipeLink } from './RecipeLink.tsx';
 import { learnText, makeNow, nextStep, opensSoon, SOON_POINTS } from './recipes-logic.ts';
@@ -123,8 +124,9 @@ export function SkillLevels() {
                     </RecipeLink>
                   </div>
                   <div className="muted" style={{ fontSize: 12 }}>
-                    {approxPerDay(r.soldPerDay)}/day · {c} skill-ups
+                    {approxPerDay(r.soldPerDay)} sold/day · {c} skill-ups
                   </div>
+                  <Effect r={r} />
                 </div>
                 <Money copper={r.profitAh} signed />
               </div>
@@ -154,6 +156,7 @@ export function SkillLevels() {
                 <div className="muted" style={{ fontSize: 12 }}>
                   {learnText(r)}
                 </div>
+                <Effect r={r} />
               </div>
               <Money copper={r.profitAh} signed />
             </div>
@@ -172,6 +175,7 @@ export function SkillLevels() {
                   {next.name}
                 </RecipeLink>
               </div>
+              <Effect r={next} />
               <div className="muted" style={{ fontSize: 13 }}>
                 Best profit × daily sales among recipes you reach within {SOON_POINTS} points.
               </div>

@@ -19,6 +19,7 @@ import {
   SnapshotLine,
   soldColour,
 } from '../ui.tsx';
+import { Effect } from './Effect.tsx';
 import { RecipeLink } from './RecipeLink.tsx';
 import {
   filterRecipes,
@@ -165,7 +166,7 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
             id={searchId}
             className="in"
             type="search"
-            placeholder="Search recipe or material"
+            placeholder="Search recipe, material or effect"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             style={{ flex: '1 1 220px', maxWidth: 320 }}
@@ -198,6 +199,11 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
                     Recipe {arrow('name')}
                   </button>
                 </th>
+                <th scope="col" className="num" aria-sort={ariaSort('sold')}>
+                  <button type="button" onClick={sorter('sold', -1)}>
+                    Sold / day {arrow('sold')}
+                  </button>
+                </th>
                 <th scope="col" aria-sort={ariaSort('skill')}>
                   <button type="button" onClick={sorter('skill', 1)}>
                     Skill {arrow('skill')}
@@ -221,11 +227,6 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
                 <th scope="col" className="num">
                   Profit vendor
                 </th>
-                <th scope="col" className="num" aria-sort={ariaSort('sold')}>
-                  <button type="button" onClick={sorter('sold', -1)}>
-                    Sold / day {arrow('sold')}
-                  </button>
-                </th>
                 <th scope="col">Recipe from</th>
               </tr>
             </thead>
@@ -241,7 +242,11 @@ function RecipesView({ body, skill, setSkill }: { body: RecipesResponse; skill: 
           <span>
             <ClassicTag /> Classic-derived value, not yet confirmed in Forever
           </span>
-          <span>Sold / day: estimated from listings that vanish early, not real sales</span>
+          <span>Posted: units newly put up for sale per day</span>
+          <span>
+            Sold / day: estimated from listings that vanish early, some of which were cancelled. &quot;Sure&quot; is the part certainly
+            bought
+          </span>
           <span>Materials priced at the cheaper of AH and vendor</span>
           <span style={{ color: 'var(--warn)' }}>Cheap AH sales: 1s minimum deposit may still apply</span>
         </div>
@@ -270,8 +275,12 @@ function RecipeLine({ r, skill, profession }: { r: RecipeRow; skill: number; pro
             <span className="muted" style={{ fontSize: 12 }}>
               {stateText(r, skill)}
             </span>
+            <Effect r={r} />
           </div>
         </div>
+      </td>
+      <td className="num">
+        <Sales r={r} />
       </td>
       <td>
         <SkillBar skill={r.skill} />
@@ -299,16 +308,6 @@ function RecipeLine({ r, skill, profession }: { r: RecipeRow; skill: number; pro
         <Money copper={r.profitAh} signed />
       </td>
       <td className="num">{r.vendorSell === null ? <span className="muted">missing</span> : <Money copper={r.profitVendor} signed />}</td>
-      <td className="num">
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-          <span style={{ fontWeight: 700, color: soldColour(r.soldPerDay), fontVariantNumeric: 'tabular-nums' }}>
-            {approxPerDay(r.soldPerDay)}
-          </span>
-          <span className="muted" style={{ fontSize: 12 }}>
-            {r.listed ?? '?'} listed
-          </span>
-        </div>
-      </td>
       <td>
         {learn && r.learn ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-start' }}>
@@ -324,6 +323,18 @@ function RecipeLine({ r, skill, profession }: { r: RecipeRow; skill: number; pro
         )}
       </td>
     </tr>
+  );
+}
+
+/** What sells against what is put up for sale. */
+function Sales({ r }: { r: RecipeRow }) {
+  return (
+    <div className="sales">
+      <span style={{ fontWeight: 700, color: soldColour(r.soldPerDay) }}>{approxPerDay(r.soldPerDay)} sold</span>
+      {r.surePerDay === null ? null : <span className="muted">{perDay(r.surePerDay)} sure</span>}
+      <span className="muted">{approxPerDay(r.postedPerDay)} posted</span>
+      <span className="muted">{r.listed ?? '?'} listed now</span>
+    </div>
   );
 }
 

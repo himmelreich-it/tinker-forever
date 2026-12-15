@@ -6,23 +6,24 @@ const PEACEBLOOM = 2447;
 const SILVERLEAF = 765;
 const VIAL = 3371;
 const POTION = 118;
+const HEALS = { trigger: 'use', text: 'Heals you.' };
 
 function item(id: number, name: string, extra: Partial<ItemInfo> = {}): ItemInfo {
-  return { id, name, quality: 1, vendorSell: null, vendorSellSource: null, vendorBuy: null, ...extra };
+  return { id, name, quality: 1, vendorSell: null, vendorSellSource: null, vendorBuy: null, effects: null, ...extra };
 }
 
 const items = new Map<number, ItemInfo>([
   [PEACEBLOOM, item(PEACEBLOOM, 'Peacebloom')],
   [SILVERLEAF, item(SILVERLEAF, 'Silverleaf')],
   [VIAL, item(VIAL, 'Empty Vial', { vendorBuy: 4 })],
-  [POTION, item(POTION, 'Minor Healing Potion', { vendorSell: 5, vendorSellSource: 'blizzard' })],
+  [POTION, item(POTION, 'Minor Healing Potion', { vendorSell: 5, vendorSellSource: 'blizzard', effects: [HEALS] })],
 ]);
 
 const market = new Map<number, MarketInfo>([
-  [PEACEBLOOM, { minPrice: 900, quantity: 40, soldPerDay: 30 }],
-  [SILVERLEAF, { minPrice: 600, quantity: 80, soldPerDay: 50 }],
-  [VIAL, { minPrice: 50, quantity: 5, soldPerDay: 1 }],
-  [POTION, { minPrice: 3200, quantity: 120, soldPerDay: 48 }],
+  [PEACEBLOOM, { minPrice: 900, quantity: 40, soldPerDay: 30, surePerDay: null, postedPerDay: null }],
+  [SILVERLEAF, { minPrice: 600, quantity: 80, soldPerDay: 50, surePerDay: null, postedPerDay: null }],
+  [VIAL, { minPrice: 50, quantity: 5, soldPerDay: 1, surePerDay: null, postedPerDay: null }],
+  [POTION, { minPrice: 3200, quantity: 120, soldPerDay: 48, surePerDay: 20, postedPerDay: 90 }],
 ]);
 
 const trainer: RecipeSource = { kind: 'trainer', faction: null, cost: 0, costSource: 'forever', limitedStock: false, note: null };
@@ -57,7 +58,7 @@ describe('buildRecipeRow', () => {
     expect(row.vendorSell).toBe(5);
     expect(row.profitVendor).toBe(-1499);
     expect(row.soldPerDay).toBe(48);
-    expect(row.listed).toBe(120);
+    expect(row).toMatchObject({ listed: 120, surePerDay: 20, postedPerDay: 90, effects: [HEALS] });
     expect(row.learn).toMatchObject({ kind: 'trainer', difficulty: 'easy' });
   });
 
@@ -114,11 +115,27 @@ describe('easiestSource', () => {
 
 describe('cheapestUnitPrice', () => {
   it('takes the vendor on a tie and the AH when it is cheaper', () => {
-    expect(cheapestUnitPrice(item(1, 'x', { vendorBuy: 50 }), { minPrice: 50, quantity: 1, soldPerDay: null })).toEqual({
+    expect(
+      cheapestUnitPrice(item(1, 'x', { vendorBuy: 50 }), {
+        minPrice: 50,
+        quantity: 1,
+        soldPerDay: null,
+        surePerDay: null,
+        postedPerDay: null,
+      }),
+    ).toEqual({
       price: 50,
       from: 'vendor',
     });
-    expect(cheapestUnitPrice(item(1, 'x', { vendorBuy: 50 }), { minPrice: 49, quantity: 1, soldPerDay: null })).toEqual({
+    expect(
+      cheapestUnitPrice(item(1, 'x', { vendorBuy: 50 }), {
+        minPrice: 49,
+        quantity: 1,
+        soldPerDay: null,
+        surePerDay: null,
+        postedPerDay: null,
+      }),
+    ).toEqual({
       price: 49,
       from: 'ah',
     });

@@ -82,6 +82,9 @@ describe('scanHouse', () => {
     expect(silkPrices.map((p) => p.min_price)).toEqual([99, 99, 500]);
     const [sold] = await db.sql<{ sold_qty: number }[]>`select sold_qty from ah_sales_est where item_id = ${SILK}`;
     expect(sold?.sold_qty).toBe(20);
+    // Nothing new was posted, on record: the first snapshot had none to compare with.
+    const posted = await db.sql`select posted_window_s from ah_snapshots where house = ${HOUSE} order by fetched_at`;
+    expect(posted.map((s) => s.posted_window_s)).toEqual([null, 3600, 3600]);
     // For the Trader page: the price levels, and at what price the silk went (perhaps: it may have been cancelled).
     const kept = await db.sql<{ levels: number[]; by_price: number[] | null; sales_by_price: boolean }[]>`
       select p.levels, e.by_price, s.sales_by_price from ah_snapshots s
@@ -98,6 +101,13 @@ describe('scanHouse', () => {
     expect(fake.calls.filter((c) => c.startsWith('/data/wow/item/'))).toHaveLength(7);
     const [silk] = await db.sql`select name, quality, vendor_sell, vendor_sell_source from items where id = ${SILK}`;
     expect(silk).toEqual({ name: 'Silk Cloth', quality: 1, vendor_sell: 150, vendor_sell_source: 'blizzard' });
+
+    clock += HOUR;
+    market(4, [3, 4]); // the cheap silk is put up again
+    await scanHouse(deps, await loadSettings(db.sql), HOUSE);
+    const [put] = await db.sql<{ posted_qty: number }[]>`
+      select posted_qty from ah_sales_est where item_id = ${SILK} order by snapshot_id desc limit 1`;
+    expect(put?.posted_qty).toBe(20);
   });
 
   it('drops a flip whose vendor price was cut since it was last looked up', async () => {

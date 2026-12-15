@@ -1,6 +1,6 @@
 import type { Db } from '../db/client.ts';
 import { buildRecipeRow, type ItemInfo, type RecipeInput } from '../domain/recipes.ts';
-import type { DataInfo, Profession, RecipeRow, RecipeSource, ValueSource } from '../shared/api.ts';
+import type { DataInfo, ItemEffect, Profession, RecipeRow, RecipeSource, ValueSource } from '../shared/api.ts';
 import { loadMarket, type Market } from './market.ts';
 import { loadSettings, mainHouse, type Settings } from './settings.ts';
 
@@ -33,8 +33,9 @@ export async function loadItems(sql: Db, ids: number[]): Promise<Map<number, Ite
       vendor_sell: number | null;
       vendor_sell_source: ItemInfo['vendorSellSource'];
       vendor_buy: number | null;
+      effects: ItemEffect[] | null;
     }[]
-  >`select id, name, quality, vendor_sell, vendor_sell_source, vendor_buy from items where id = any(${ids}::int[])`;
+  >`select id, name, quality, vendor_sell, vendor_sell_source, vendor_buy, effects from items where id = any(${ids}::int[])`;
   return new Map(
     rows.map((r) => [
       r.id,
@@ -45,6 +46,7 @@ export async function loadItems(sql: Db, ids: number[]): Promise<Map<number, Ite
         vendorSell: r.vendor_sell,
         vendorSellSource: r.vendor_sell_source,
         vendorBuy: r.vendor_buy,
+        effects: r.effects,
       },
     ]),
   );

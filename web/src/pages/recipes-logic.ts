@@ -15,10 +15,14 @@ export interface RecipeFilters {
 /** "Sells 5+/day": enough turnover that a listing doesn't sit for days. */
 export const SELLS_PER_DAY = 5;
 
+/** Text to search in: ForeverDB's texts carry invisible marks between words. */
+const searchable = (t: string) => t.replace(/\p{Cf}+/gu, '').toLowerCase();
+
 export function filterRecipes(rows: RecipeRow[], f: RecipeFilters): RecipeRow[] {
   const q = f.query.trim().toLowerCase();
   return rows.filter((r) => {
-    if (q && !r.name.toLowerCase().includes(q) && !r.reagents.some((g) => g.name?.toLowerCase().includes(q))) return false;
+    const texts = [r.name, ...r.reagents.map((g) => g.name ?? ''), ...(r.effects ?? []).map((e) => e.text)];
+    if (q && !texts.some((t) => searchable(t).includes(q))) return false;
     const kind = r.learn?.kind;
     if (f.source === 'trainer' && kind !== 'trainer') return false;
     if (f.source === 'vendor' && kind !== 'vendor') return false;
@@ -74,6 +78,12 @@ export function stateText(r: RecipeRow, skill: number): string {
     green: 'Green · rare skill-ups',
     grey: 'Grey · no skill-ups',
   }[c];
+}
+
+/** What a recipe's product does, in one line; null when there is nothing to say. */
+export function effectText(r: RecipeRow): string | null {
+  if (!r.effects?.length) return null;
+  return r.effects.map((e) => (e.trigger ? `${e.trigger.charAt(0).toUpperCase()}${e.trigger.slice(1)}: ${e.text}` : e.text)).join(' ');
 }
 
 export const LEARN_LABEL: Record<string, [string, string]> = {

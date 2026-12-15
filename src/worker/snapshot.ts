@@ -52,8 +52,11 @@ export async function recordSnapshot(
       salesWindowS,
       bytes,
       prices: aggregatePrices(orderBook(unique)),
-      sales: sales.filter((s) => s.soldQty > 0 || s.expiredQty > 0).map((s) => ({ ...s, byPrice: byPrice?.get(s.itemId) ?? [] })),
+      sales: sales
+        .filter((s) => s.soldQty > 0 || s.expiredQty > 0 || s.postedQty > 0)
+        .map((s) => ({ ...s, byPrice: byPrice?.get(s.itemId) ?? [] })),
       salesByPrice: byPrice !== null,
+      postedRecorded: salesWindowS !== null,
     });
 
     const firstSeen = new Map(previous.map((p) => [p.auction_id, p.first_seen]));

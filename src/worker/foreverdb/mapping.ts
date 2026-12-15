@@ -16,7 +16,7 @@ import type {
   RecipeSourceRecord,
   VendorStockRecord,
 } from '../../db/catalog.ts';
-import type { Faction, ValueSource } from '../../shared/api.ts';
+import type { Faction, ItemEffect, ValueSource } from '../../shared/api.ts';
 
 const QUALITY: Record<string, number> = { Poor: 0, Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 };
 const SIDES = ['alliance', 'horde'] as const;
@@ -463,4 +463,19 @@ export function mapItem(body: unknown): ItemRecord | null {
     ...named(id, name, qualityId),
     ...(sellPrice && sellPrice > 0 ? { vendorSell: sellPrice, vendorSellSource: 'foreverdb' as const } : {}),
   };
+}
+
+const Effects = z.object({ data: z.object({ effects: z.array(z.unknown()) }) });
+const Effect = z.object({ trigger: z.string().nullish(), text: z.string().min(1) });
+
+/** GET /items/{id}: what the item does; null when the response doesn't say, or says it in a way we can't read. */
+export function mapItemEffects(body: unknown): ItemEffect[] | null {
+  const parsed = Effects.safeParse(body);
+  if (!parsed.success) return null;
+  const listed = parsed.data.data.effects;
+  const read = listed.flatMap((raw) => {
+    const e = Effect.safeParse(raw);
+    return e.success ? [{ trigger: e.data.trigger ?? null, text: e.data.text }] : [];
+  });
+  return listed.length > 0 && read.length === 0 ? null : read;
 }

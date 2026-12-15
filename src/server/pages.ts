@@ -191,6 +191,7 @@ export async function sourceStatus(sql: Db, settings: Settings, professions: Pro
     ['foreverdb', 'ForeverDB · game build'],
     ['foreverdb:vendors', 'ForeverDB · vendors'],
     ['foreverdb:items', 'Vendor sell prices · ForeverDB for the gaps'],
+    ['foreverdb:effects', 'What crafted items do · ForeverDB'],
     ['forever-ah', 'Forever AH cross-check'],
     ['retention', 'History clean-up'],
     ['paper', 'Pretend-gold race'],

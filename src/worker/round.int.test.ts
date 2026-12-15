@@ -47,6 +47,7 @@ describe('runRound', () => {
       'foreverdb:herbalism': true,
       'foreverdb:vendors': true,
       'foreverdb:items': true,
+      'foreverdb:effects': true,
       retention: true,
     });
   });

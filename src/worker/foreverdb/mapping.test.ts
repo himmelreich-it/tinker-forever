@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapFishing, mapItem, mapProfessionPage, recipeSources } from './mapping.ts';
+import { mapFishing, mapItem, mapItemEffects, mapProfessionPage, recipeSources } from './mapping.ts';
 
 describe('recipeSources', () => {
   it('reads a recipe learned with the rank', () => {
@@ -173,5 +173,23 @@ describe('mapFishing', () => {
 
   it('skips a body without zones', () => {
     expect(mapFishing({ data: { nodes: [] } })).toEqual({ nodes: [], bestZones: [], skipped: 1 });
+  });
+});
+
+describe('mapItemEffects', () => {
+  it('tells no effects apart from a response that does not say', () => {
+    expect(
+      mapItemEffects({
+        data: {
+          effects: [
+            { trigger: 'use', triggerId: 0, text: 'Heals you.' },
+            { trigger: 'equip', text: null },
+          ],
+        },
+      }),
+    ).toEqual([{ trigger: 'use', text: 'Heals you.' }]);
+    expect(mapItemEffects({ data: { effects: [] } })).toEqual([]);
+    expect(mapItemEffects({ data: { effects: [{ trigger: 'equip', text: null }] } })).toBeNull();
+    expect(mapItemEffects({ data: { id: 1 } })).toBeNull();
   });
 });

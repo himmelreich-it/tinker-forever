@@ -1,4 +1,4 @@
-import type { Difficulty, Faction, Reagent, RecipeRow, RecipeSource, SkillRange } from '../shared/api.ts';
+import type { Difficulty, Faction, ItemEffect, Reagent, RecipeRow, RecipeSource, SkillRange } from '../shared/api.ts';
 
 export interface RecipeInput {
   id: number;
@@ -17,6 +17,7 @@ export interface ItemInfo {
   vendorSell: number | null;
   vendorSellSource: 'blizzard' | 'foreverdb' | null;
   vendorBuy: number | null;
+  effects: ItemEffect[] | null;
 }
 
 export interface MarketInfo {
@@ -24,6 +25,8 @@ export interface MarketInfo {
   minPrice: number | null;
   quantity: number;
   soldPerDay: number | null;
+  surePerDay: number | null;
+  postedPerDay: number | null;
 }
 
 export interface PricingOptions {
@@ -94,6 +97,7 @@ export function buildRecipeRow(
     name: recipe.name,
     itemId: recipe.itemId,
     quality: product?.quality ?? null,
+    effects: product?.effects ?? null,
     makes: recipe.makes,
     skill: recipe.skill,
     reagents,
@@ -105,6 +109,8 @@ export function buildRecipeRow(
     profitAh: ahNet === null || cost === null ? null : ahNet - cost,
     profitVendor: vendorSell === null || cost === null ? null : vendorSell - cost,
     soldPerDay: productMarket?.soldPerDay ?? null,
+    surePerDay: productMarket?.surePerDay ?? null,
+    postedPerDay: productMarket?.postedPerDay ?? null,
     listed: productMarket ? productMarket.quantity : options.hasSnapshot && recipe.itemId !== null ? 0 : null,
     learn: easiestSource(recipe.sources, options.faction),
     sources: recipe.sources,

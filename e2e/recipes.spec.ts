@@ -27,8 +27,17 @@ test('recipes are priced, sorted by AH profit, and say how they are learned', as
   const healing = rows.filter({ has: page.locator('td:first-child').getByText('Minor Healing Potion', { exact: true }) });
   await expect(healing).toHaveCount(1);
   await expect(healing).toContainText('Peacebloom, Silverleaf, Empty Vial');
-  await expect(healing.locator('td').nth(3)).toContainText('14s 80c');
+  await expect(healing.locator('td').nth(4)).toContainText('14s 80c');
   await expect(healing).toContainText('Grey · no skill-ups');
+
+  // What it does, and what is put up for sale apart from what sells.
+  await expect(healing).toContainText('Use: Heals you for about 100 health.');
+  await expect(rows.filter({ hasText: 'Mana Well' })).toContainText('Effect not known yet');
+  const sales = healing.locator('td').nth(1);
+  await expect(sales).toContainText(/~4\d sold\s*\d+ sure\s*~9\d posted\s*120 listed now/);
+  // In sight without scrolling the table sideways, on a phone too.
+  const box = await sales.boundingBox();
+  expect((box?.x ?? 0) + (box?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
 
   await expect(page.getByText('Profitable up to skill 140')).toBeVisible();
   await expectNoSidewaysScroll(page);
@@ -45,6 +54,9 @@ test('filters, search, sorting and your skill narrow the list', async ({ page })
   await expect(rows).toHaveCount(2);
   await page.getByRole('button', { name: 'All', exact: true }).click();
 
+  await page.getByRole('searchbox', { name: 'Search recipes' }).fill('500 health');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Greater Healing Potion');
   await page.getByRole('searchbox', { name: 'Search recipes' }).fill('kingsblood');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Greater Healing Potion');
@@ -60,7 +72,7 @@ test('filters, search, sorting and your skill narrow the list', async ({ page })
   await expect(rows).toHaveCount(7);
   await expect(page.getByText('7 recipes', { exact: true })).toBeVisible();
   const manaWell = rows.filter({ has: page.locator('td:first-child').getByText('Mana Well', { exact: true }) });
-  await expect(manaWell.locator('td').nth(1)).toContainText('? · 50 · 70 · 90');
+  await expect(manaWell.locator('td').nth(2)).toContainText('? · 50 · 70 · 90');
 
   // Your skill is remembered in this browser.
   await page.reload();

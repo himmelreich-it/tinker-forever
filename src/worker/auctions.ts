@@ -113,6 +113,8 @@ export interface SalesEstimate {
   itemId: number;
   soldQty: number;
   expiredQty: number;
+  /** Units in auctions that weren't there before. */
+  postedQty: number;
 }
 
 /**
@@ -121,14 +123,17 @@ export interface SalesEstimate {
  *   been cancelled; nobody can tell, so this is an estimate.
  * - Gone with SHORT or MEDIUM left: probably expired, counted apart.
  * - Still there with a lower quantity: the difference was bought.
+ * - New since the previous snapshot: posted. What was posted and bought in
+ *   between shows up in neither snapshot, so both figures miss it.
  */
 export function estimateSales(previous: Listing[], current: Listing[]): SalesEstimate[] {
   const now = new Map(current.map((l) => [l.auctionId, l]));
   const byItem = new Map<number, SalesEstimate>();
-  const add = (itemId: number, sold: number, expired: number) => {
-    const e = byItem.get(itemId) ?? { itemId, soldQty: 0, expiredQty: 0 };
+  const add = (itemId: number, sold: number, expired: number, posted = 0) => {
+    const e = byItem.get(itemId) ?? { itemId, soldQty: 0, expiredQty: 0, postedQty: 0 };
     e.soldQty += sold;
     e.expiredQty += expired;
+    e.postedQty += posted;
     byItem.set(itemId, e);
   };
   for (const p of previous) {
@@ -140,6 +145,8 @@ export function estimateSales(previous: Listing[], current: Listing[]): SalesEst
       add(p.itemId, p.quantity - c.quantity, 0);
     }
   }
+  const known = new Set(previous.map((l) => l.auctionId));
+  for (const c of current) if (!known.has(c.auctionId)) add(c.itemId, 0, 0, c.quantity);
   return [...byItem.values()];
 }
 

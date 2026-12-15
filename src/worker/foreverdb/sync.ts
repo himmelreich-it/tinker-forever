@@ -1,11 +1,13 @@
 import type { RankRecord, RecipeRecord, VendorStockRecord } from '../../db/catalog.ts';
 import { replaceGathering, replaceRanks, replaceRecipes, replaceVendorStock, upsertItems } from '../../db/catalog.ts';
 import type { Db } from '../../db/client.ts';
-import type { ForeverDbApi } from './client.ts';
-import { mapFishing, mapGathering, mapItem, mapProfessionPage, mapVendorPage } from './mapping.ts';
+import { type ForeverDbApi, ForeverDbUnavailable } from './client.ts';
+import { mapFishing, mapGathering, mapItem, mapItemEffects, mapProfessionPage, mapVendorPage } from './mapping.ts';
 
 const PAGE = 100;
 const MAX_PAGES = 50;
+/** This many failed effect lookups mean ForeverDB is down: the rest waits for the next round. */
+const MAX_FAILED_EFFECTS = 5;
 const GATHERING = new Set(['herbalism', 'mining', 'skinning', 'fishing']);
 /**
  * Gathering professions whose /gathering data the site has no model for yet:
@@ -155,4 +157,41 @@ export async function fillVendorPrices(sql: Db, api: ForeverDbApi, max: number):
     await sql`update items set foreverdb_checked_at = now() where id = ${id}`;
   }
   return `${gaps.length} looked up, ${filled} sell prices filled`;
+}
+
+/**
+ * What the items that enabled professions make do, once per game build (weekly
+ * while unknown, so a mapping fix or a late answer gets through), at most
+ * `max` lookups per call; the rest follow next round. Writes nothing but the
+ * effects: the prices of these items are often Blizzard's. An effect ForeverDB
+ * no longer knows keeps its last known text.
+ */
+export async function syncItemEffects(sql: Db, api: ForeverDbApi, build: string | null, max: number): Promise<string> {
+  const due = await sql<{ id: number }[]>`
+    select i.id from items i
+    where (i.effects_checked_at is null or (i.effects is null and i.effects_checked_at < now() - interval '7 days')
+        or i.effects_build is distinct from coalesce(${build}::text, i.effects_build))
+      and exists (select 1 from recipes r join professions p on p.slug = r.profession where p.enabled and r.item_id = i.id)
+    order by i.effects_checked_at nulls first, i.id limit ${max}`;
+  let found = 0;
+  let failed = 0;
+  for (const { id } of due) {
+    let body: unknown;
+    try {
+      body = await api.get(`/items/${id}`);
+    } catch (error) {
+      if (error instanceof ForeverDbUnavailable) throw error;
+      // One item that keeps failing must not hold up the ones after it.
+      console.error(`item ${id}: ${error instanceof Error ? error.message : String(error)}`);
+      if (++failed >= MAX_FAILED_EFFECTS) throw error;
+      continue;
+    }
+    const effects = body ? mapItemEffects(body) : null;
+    if (effects) found++;
+    await sql`
+      update items set effects = coalesce(${effects === null ? null : sql.json(effects as never)}::jsonb, effects),
+        effects_build = ${build}, effects_checked_at = now()
+      where id = ${id}`;
+  }
+  return `${due.length} looked up, ${found} effects known${failed ? `, ${failed} failed` : ''}`;
 }

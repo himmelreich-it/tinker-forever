@@ -71,8 +71,8 @@ describe('estimateSales', () => {
     ];
     const current = [l(5, 8, 6, 1), l(6, 7, 1, 10)];
     expect(estimateSales(previous, current)).toEqual([
-      { itemId: 7, soldQty: 8, expiredQty: 4 },
-      { itemId: 8, soldQty: 4, expiredQty: 20 },
+      { itemId: 7, soldQty: 8, expiredQty: 4, postedQty: 1 },
+      { itemId: 8, soldQty: 4, expiredQty: 20, postedQty: 0 },
     ]);
   });
 

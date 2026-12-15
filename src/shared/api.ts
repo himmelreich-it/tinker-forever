@@ -43,6 +43,12 @@ export interface RecipeSource {
   note: string | null;
 }
 
+/** A line of an item's tooltip: what it does, and when ("use", "equip", …). */
+export interface ItemEffect {
+  trigger: string | null;
+  text: string;
+}
+
 export interface Reagent {
   itemId: number;
   name: string | null;
@@ -57,6 +63,8 @@ export interface RecipeRow {
   name: string;
   itemId: number | null;
   quality: number | null;
+  /** What the product does; empty when it does nothing, null when unknown. */
+  effects: ItemEffect[] | null;
   makes: { min: number; max: number };
   skill: SkillRange;
   reagents: Reagent[];
@@ -71,7 +79,13 @@ export interface RecipeRow {
   ahNet: number | null;
   profitAh: number | null;
   profitVendor: number | null;
+  /** Estimated: listings that vanished early, so cancelled ones count too. */
   soldPerDay: number | null;
+  /** The part of soldPerDay that was certainly bought. */
+  surePerDay: number | null;
+  /** Units newly put on the AH per day. */
+  postedPerDay: number | null;
+  /** Units on the AH now. */
   listed: number | null;
   /** The easiest way for our faction to learn it, or null when nothing is known. */
   learn: (RecipeSource & { difficulty: Difficulty }) | null;
