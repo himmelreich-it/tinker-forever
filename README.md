@@ -54,7 +54,16 @@ On the home server, next to an existing Postgres:
 
 1. Create a database and role for the app, for example `create role tinker_forever login password '...'; create database tinker_forever owner tinker_forever;`.
 2. `cp .env.example .env` and set `TF_SECRETS_FILE`. Copy `tinker-forever.env.example` to that path, fill it in (`DATABASE_URL` and the keys above), `chmod 600`.
-3. `./deploy.sh` builds the image and starts `tinker-forever-web` (port 8095, no auth: LAN/tailnet only) and `tinker-forever-worker`. The web server applies migrations on start.
+3. `./deploy.sh` builds the image and starts `tinker-forever-web` (port 8095, no auth: LAN/tailnet only) and `tinker-forever-worker`.
 4. The house defaults to 111; to change it: `docker exec tinker-forever-worker node src/scripts/admin.ts set-houses ID:NAME`.
+
+To update, with the server's checkout on `main`: git refuses a push to the branch a checkout has checked out, so push to a side branch and fast-forward there.
+
+```sh
+git push -f <server>:<path-to-checkout> main:refs/heads/incoming
+ssh <server> 'cd <path-to-checkout> && git merge --ff-only incoming && git branch -D incoming && ./deploy.sh'
+```
+
+The web server and the worker both apply new migrations on start.
 
 Logs: `docker logs -f tinker-forever-worker`. The Status page shows when each source last ran and what failed.
