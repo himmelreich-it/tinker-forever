@@ -11,7 +11,14 @@ export interface Series {
   dashed?: boolean;
 }
 
-const HEIGHT = 240;
+/** Chart heights the handle allows, and the step for an arrow key. Remembered across pages. */
+const SIZE = { start: 240, min: 160, max: 900, step: 40 };
+const HEIGHT_KEY = 'chart-height';
+const clampHeight = (h: number) => Math.round(Math.min(SIZE.max, Math.max(SIZE.min, h)));
+function savedHeight(): number {
+  const v = Number(localStorage.getItem(HEIGHT_KEY));
+  return Number.isFinite(v) && v > 0 ? clampHeight(v) : SIZE.start;
+}
 const M = { top: 12, right: 14, bottom: 26, left: 52 };
 const when = (t: number) =>
   new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -55,6 +62,13 @@ export function LineChart({ title, series, start, cap }: { title: string; series
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [at, setAt] = useState<number | null>(null);
+  const [height, setHeightState] = useState(savedHeight);
+  const setHeight = (h: number) => {
+    const next = clampHeight(h);
+    setHeightState(next);
+    localStorage.setItem(HEIGHT_KEY, String(next));
+  };
+  const drag = useRef<{ y: number; h: number } | null>(null);
   useEffect(() => {
     if (!box.current) return;
     const watch = new ResizeObserver(([e]) => e && setWidth(Math.max(260, Math.round(e.contentRect.width))));
@@ -70,7 +84,7 @@ export function LineChart({ title, series, start, cap }: { title: string; series
   const t0 = times[0] ?? 0;
   const t1 = times.at(-1) ?? 1;
   const x = (t: number) => M.left + ((t - t0) / (t1 - t0)) * (width - M.left - M.right);
-  const y = (v: number) => M.top + (1 - (v - lo) / (hi - lo)) * (HEIGHT - M.top - M.bottom);
+  const y = (v: number) => M.top + (1 - (v - lo) / (hi - lo)) * (height - M.top - M.bottom);
   const day = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
   const point = (clientX: number, left: number) => {
@@ -88,7 +102,7 @@ export function LineChart({ title, series, start, cap }: { title: string; series
     <div ref={box} className="chart">
       <svg
         width={width}
-        height={HEIGHT}
+        height={height}
         role="img"
         aria-label={title}
         onPointerMove={(e) => point(e.clientX, e.currentTarget.getBoundingClientRect().left)}
@@ -96,7 +110,7 @@ export function LineChart({ title, series, start, cap }: { title: string; series
       >
         <defs>
           <clipPath id={clipId}>
-            <rect x={0} y={M.top - 6} width={width} height={HEIGHT - M.top - M.bottom + 12} />
+            <rect x={0} y={M.top - 6} width={width} height={height - M.top - M.bottom + 12} />
           </clipPath>
         </defs>
         {ticks(lo, hi).map((v) => (
@@ -108,13 +122,13 @@ export function LineChart({ title, series, start, cap }: { title: string; series
           </g>
         ))}
         {start === undefined ? null : <line x1={M.left} x2={width - M.right} y1={y(start)} y2={y(start)} stroke="var(--muted)" />}
-        <text x={M.left} y={HEIGHT - 6} className="chart-text">
+        <text x={M.left} y={height - 6} className="chart-text">
           {day(t0)}
         </text>
-        <text x={width - M.right} y={HEIGHT - 6} textAnchor="end" className="chart-text">
+        <text x={width - M.right} y={height - 6} textAnchor="end" className="chart-text">
           {day(t1)}
         </text>
-        {hovered != null ? <line x1={x(hovered)} x2={x(hovered)} y1={M.top} y2={HEIGHT - M.bottom} stroke="var(--line-strong)" /> : null}
+        {hovered != null ? <line x1={x(hovered)} x2={x(hovered)} y1={M.top} y2={height - M.bottom} stroke="var(--line-strong)" /> : null}
         <g clipPath={`url(#${clipId})`}>
           {series.map((s) =>
             runs(s.points).map((run) =>
@@ -142,6 +156,37 @@ export function LineChart({ title, series, start, cap }: { title: string; series
           })}
         </g>
       </svg>
+      {/* biome-ignore lint/a11y/useSemanticElements: a focusable separator is a splitter you can move; an <hr> can't be */}
+      <div
+        className="chart-resize"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Chart height"
+        aria-valuemin={SIZE.min}
+        aria-valuemax={SIZE.max}
+        aria-valuenow={height}
+        tabIndex={0}
+        title="Drag to make the chart taller or shorter"
+        onKeyDown={(e) => {
+          const by = { ArrowDown: SIZE.step, ArrowUp: -SIZE.step }[e.key];
+          if (by === undefined) return;
+          e.preventDefault();
+          setHeight(height + by);
+        }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { y: e.clientY, h: height };
+        }}
+        onPointerMove={(e) => {
+          if (drag.current) setHeight(drag.current.h + e.clientY - drag.current.y);
+        }}
+        onPointerUp={() => {
+          drag.current = null;
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+      />
       {hovered != null && at !== null ? (
         <div className="chart-tip" style={x(hovered) > width / 2 ? { left: M.left + 4 } : { right: M.right + 4 }}>
           <div className="muted">{when(hovered)}</div>

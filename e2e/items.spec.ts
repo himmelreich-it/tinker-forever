@@ -34,6 +34,24 @@ test('item price history: from a recipe, lines over a week or a month', async ({
   await expect(prices.getByRole('button', { name: 'p90', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(chart.locator('polyline')).toHaveCount(5);
 
+  // The handle under the chart makes it taller, by keyboard or by dragging, and the height is kept.
+  const handle = prices.getByRole('separator', { name: 'Chart height' });
+  await expect(chart).toHaveAttribute('height', '240');
+  await handle.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(chart).toHaveAttribute('height', '320');
+  await expect(handle).toHaveAttribute('aria-valuenow', '320');
+  const grip = await handle.boundingBox();
+  if (!grip) throw new Error('handle has no box');
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 100, { steps: 4 });
+  await page.mouse.up();
+  await expect(chart).toHaveAttribute('height', '420');
+  await page.reload();
+  await expect(page.getByRole('img', { name: /auction house prices/ })).toHaveAttribute('height', '420');
+
   await page.getByRole('button', { name: '7 days' }).click();
   await expect(page.getByRole('region', { name: 'Prices, last 7 days' }).getByRole('img')).toBeVisible();
 });

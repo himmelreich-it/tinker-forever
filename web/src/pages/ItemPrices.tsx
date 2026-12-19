@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { type ItemPricesResponse, PRICE_DAYS, type PriceDays, type PricePoint } from '../../../src/shared/api.ts';
 import { useApi } from '../api.ts';
+import { outlierCap } from '../chart-scale.ts';
 import { LineChart, type Series } from '../LineChart.tsx';
 import { DataBanner, Failed, Loading, Money, SnapshotLine } from '../ui.tsx';
 
@@ -15,9 +16,6 @@ const LINES: { key: Exclude<keyof PricePoint, 'at' | 'listed'>; name: string; co
   { key: 'paid', name: 'Paid (24h)', colour: '#b48cf0', dashed: true },
 ];
 type Line = (typeof LINES)[number]['key'];
-
-/** The scale stops at this many times the highest median, so a few dear listings don't flatten the rest. */
-const CAP_TIMES_MEDIAN = 3;
 
 export function ItemPrices() {
   const { id = '' } = useParams();
@@ -38,9 +36,9 @@ function ItemPage({ id }: { id: string }) {
   const { item, points, data } = res.data;
   const name = item.name ?? `Item ${item.id}`;
   const last = points.at(-1);
-  const medians = points.flatMap((p) => (p.median === null ? [] : [p.median]));
-  const cap = medians.length ? Math.max(...medians) * CAP_TIMES_MEDIAN : undefined;
   const shown = LINES.filter((l) => !hidden.has(l.key));
+  // From the lines shown, so switching off a far-off line lets the rest fill the chart.
+  const cap = outlierCap(shown.flatMap((l) => points.flatMap((p) => (p[l.key] === null ? [] : [p[l.key] as number]))));
   const series: Series[] = shown.map((l) => ({
     name: l.name,
     colour: l.colour,
