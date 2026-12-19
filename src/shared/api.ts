@@ -251,6 +251,8 @@ export interface FlipRow {
   /** Profession and skill needed for a craft flip; null when none is. */
   /** The skill is null when the recipe's learn skill is unknown. */
   needs: { profession: string; professionName: string; skill: number | null } | null;
+  /** What a craft flip buys, in the recipe's order; empty for a direct flip, and when the recipe is unknown. */
+  reagents: { itemId: number; name: string | null }[];
   /** First time this flip showed up in the last 7 days, and in how many snapshots. */
   firstSeen: string;
   seenSnapshots: number;

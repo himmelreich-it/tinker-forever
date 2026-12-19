@@ -210,6 +210,16 @@ test('vendor flips: what to buy, what it sells for, what it needs; alerts switch
   await screenshot(page, 'flips');
   await expectAccessible(page);
 
+  // What a flip buys links to its price history.
+  await rows.first().getByRole('link', { name: 'Silverleaf' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Silverleaf' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Silverleaf: auction house prices/ })).toBeVisible();
+  await page.goBack();
+  await rows.nth(1).getByRole('link', { name: 'Mageweave Cloth' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mageweave Cloth' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Mageweave Cloth: auction house prices/ })).toBeVisible();
+  await page.goBack();
+
   await page.getByRole('button', { name: 'Buy → vendor', exact: true }).click();
   await expect(rows).toHaveCount(1);
 

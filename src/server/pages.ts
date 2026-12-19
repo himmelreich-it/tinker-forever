@@ -138,12 +138,16 @@ export async function flips(sql: Db, now: Date): Promise<{ settings: Settings; m
       profession: string | null;
       profession_name: string | null;
       skill: number | null;
+      reagents: { itemId: number; name: string | null }[];
       first_seen: Date;
       seen: number;
     }[]
   >`
     select f.kind, f.item_id, f.name, f.units, f.profit, f.spend, f.buy_price, f.sell_price, f.detail,
       i.vendor_sell_source as sell_source, r.profession, p.name as profession_name, r.skill_orange as skill,
+      coalesce((select json_agg(json_build_object('itemId', g.item_id, 'name', gi.name) order by g.position, g.item_id)
+                from recipe_reagents g left join items gi on gi.id = g.item_id
+                where g.recipe_id = f.recipe_id and f.kind = 'craft'), '[]') as reagents,
       h.first_seen, h.seen
     from flips f
     left join items i on i.id = f.item_id
@@ -172,6 +176,7 @@ export async function flips(sql: Db, now: Date): Promise<{ settings: Settings; m
       sellSource: r.sell_source,
       detail: r.detail,
       needs: r.profession && r.profession_name ? { profession: r.profession, professionName: r.profession_name, skill: r.skill } : null,
+      reagents: r.reagents,
       firstSeen: r.first_seen.toISOString(),
       seenSnapshots: r.seen,
     })),
