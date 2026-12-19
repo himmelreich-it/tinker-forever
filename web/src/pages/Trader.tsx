@@ -4,6 +4,7 @@ import { formatMoney, parseMoney } from '../../../src/shared/money.ts';
 import type { TradingSettings } from '../../../src/shared/trading.ts';
 import { putSettings, send, useApi } from '../api.ts';
 import { Ago, approxPerDay, DataBanner, Failed, Loading, Money, ScrollBox, SnapshotLine } from '../ui.tsx';
+import { ItemLink } from './ItemLink.tsx';
 import { AuctionatorExport } from './trader/AuctionatorExport.tsx';
 import { auctionatorList } from './trader/auctionator.ts';
 import { knobsOf, RuleFields } from './trader/RuleFields.tsx';
@@ -156,7 +157,9 @@ function TipRows(props: { tip: TraderTip; open: boolean; onOpen: (open: boolean)
     <>
       <tr>
         <td className="item-cell">
-          <b className={`q${tip.quality ?? 1}`}>{name(tip)}</b>
+          <b className={`q${tip.quality ?? 1}`}>
+            <ItemLink id={tip.itemId}>{name(tip)}</ItemLink>
+          </b>
           <span className="muted">
             {Math.round(tip.dropPct)}% under its usual <Money copper={tip.usual} />
             {tip.trendPct === null ? ' · week trend not known yet' : ` · ${pct(tip.trendPct)} this week`}
@@ -324,7 +327,9 @@ function HoldingRows({ h, open, onOpen, act }: { h: TradeHolding; open: boolean;
     <>
       <tr>
         <td className="item-cell">
-          <b className={`q${h.quality ?? 1}`}>{name(h)}</b>
+          <b className={`q${h.quality ?? 1}`}>
+            <ItemLink id={h.itemId}>{name(h)}</ItemLink>
+          </b>
           <span className="muted">
             {h.quantity}× for <Money copper={h.unitCost} /> each · <Ago iso={h.boughtAt} />
           </span>
@@ -502,7 +507,9 @@ function MarketRows(props: {
     <>
       <tr>
         <td className="item-cell">
-          <b className={`q${m.quality ?? 1}`}>{name(m)}</b>
+          <b className={`q${m.quality ?? 1}`}>
+            <ItemLink id={m.itemId}>{name(m)}</ItemLink>
+          </b>
           <span className="muted">{m.listed === null ? '?' : m.listed} listed</span>
           <div className="group nowrap">
             <button

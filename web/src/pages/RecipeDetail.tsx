@@ -6,6 +6,7 @@ import { useApi } from '../api.ts';
 import { useSkill } from '../skill.ts';
 import { approxPerDay, ClassicTag, DataBanner, Failed, Loading, Money, perDay, SkillBar, SnapshotLine, soldColour } from '../ui.tsx';
 import { Effect } from './Effect.tsx';
+import { ItemLink } from './ItemLink.tsx';
 import { RecipeLink } from './RecipeLink.tsx';
 import { LEARN_LABEL, stateText } from './recipes-logic.ts';
 
@@ -125,6 +126,13 @@ function RecipePage({ slug, id }: { slug: string; id: string }) {
             <Fact label="Profit at a vendor">
               <Money copper={r.profitVendor} signed />
             </Fact>
+            {r.itemId === null ? null : (
+              <p style={{ marginBottom: 0 }}>
+                <ItemLink id={r.itemId} className="underlined">
+                  Price history
+                </ItemLink>
+              </p>
+            )}
           </section>
         </div>
       </div>
@@ -237,10 +245,18 @@ function IngredientItem({ g, hasSnapshot }: { g: Ingredient; hasSnapshot: boolea
         <Way label="Auction house">
           {g.ahPrice !== null ? (
             <>
-              <Money copper={g.ahPrice} /> <span className="muted">each · {g.listed} listed</span>
+              <Money copper={g.ahPrice} /> <span className="muted">each · {g.listed} listed · </span>
+              <ItemLink id={g.itemId} className="underlined">
+                history
+              </ItemLink>
             </>
           ) : (
-            <span className="muted">{hasSnapshot ? 'none listed now' : 'no snapshot yet'}</span>
+            <>
+              <span className="muted">{hasSnapshot ? 'none listed now · ' : 'no snapshot yet · '}</span>
+              <ItemLink id={g.itemId} className="underlined">
+                history
+              </ItemLink>
+            </>
           )}
         </Way>
       </dl>

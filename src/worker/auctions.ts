@@ -3,6 +3,7 @@
  * item, and estimate sales by following auctions from one snapshot to the next.
  */
 import { z } from 'zod';
+import { listingStats } from '../domain/listing-stats.ts';
 
 export interface Listing {
   auctionId: number;
@@ -77,9 +78,18 @@ export interface ItemPrice {
   minPrice: number;
   /** The price below which the cheapest 10% of the listed quantity sits. */
   p10Price: number;
+  /** Quantity-weighted; see src/domain/listing-stats.ts. */
+  medianPrice: number | null;
+  p90Price: number | null;
+  avgPrice: number | null;
   quantity: number;
   auctions: number;
   levels: [number, number][];
+}
+
+function statsOf(entries: [number, number][], quantity: number) {
+  const s = listingStats(entries, quantity);
+  return { medianPrice: s.median, p90Price: s.p90, avgPrice: s.avg };
 }
 
 export function aggregatePrices(book: OrderBook): ItemPrice[] {
@@ -98,6 +108,7 @@ export function aggregatePrices(book: OrderBook): ItemPrice[] {
       itemId,
       minPrice: Math.round(entries[0]?.[0] ?? 0),
       p10Price: Math.round(p10),
+      ...statsOf(entries, quantity),
       quantity,
       auctions: entries.length,
       levels: priceLevels(entries),

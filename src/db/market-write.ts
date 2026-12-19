@@ -8,7 +8,18 @@ export interface AggregatedSnapshot {
   fetchedAt: Date;
   /** Seconds since the previous snapshot when sales were estimated; null for none. */
   salesWindowS: number | null;
-  prices: { itemId: number; minPrice: number; p10Price?: number; quantity: number; auctions?: number; levels?: [number, number][] }[];
+  prices: {
+    itemId: number;
+    minPrice: number;
+    p10Price?: number;
+    /** Null or missing: not known for this snapshot. */
+    medianPrice?: number | null;
+    p90Price?: number | null;
+    avgPrice?: number | null;
+    quantity: number;
+    auctions?: number;
+    levels?: [number, number][];
+  }[];
   sales?: { itemId: number; soldQty: number; expiredQty?: number; byPrice?: [number, number, number][]; postedQty?: number }[];
   /** Whether `sales` say at what price (an item without any then sold nothing). */
   salesByPrice?: boolean;
@@ -40,6 +51,9 @@ export async function insertAggregatedSnapshot(tx: Tx, s: AggregatedSnapshot): P
     item_id: p.itemId,
     min_price: p.minPrice,
     p10_price: p.p10Price ?? p.minPrice,
+    median_price: p.medianPrice ?? null,
+    p90_price: p.p90Price ?? null,
+    avg_price: p.avgPrice ?? null,
     quantity: p.quantity,
     n_auctions: p.auctions ?? 1,
     levels: p.levels ? p.levels.flat() : null,

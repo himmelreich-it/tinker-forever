@@ -115,4 +115,59 @@ describe('pruneHistory', () => {
     ]);
     expect(await db.sql`select 1 from ah_snapshots where house = 7`).toHaveLength(1);
   });
+
+  it('rolls a day up only once all of it is old, with its listing stats and what was paid', async () => {
+    const at = (h: number) => new Date(Date.UTC(2026, 9, 3, h));
+    const snap = (h: number, price: number, stats: boolean) =>
+      writeAggregatedSnapshot(db.sql, {
+        house: 8,
+        fetchedAt: at(h),
+        salesWindowS: 3600,
+        salesByPrice: true,
+        prices: [
+          {
+            itemId: 5,
+            minPrice: price,
+            p10Price: price + 10,
+            quantity: 10,
+            ...(stats ? { medianPrice: price * 2, p90Price: price * 3, avgPrice: price * 2 } : {}),
+          },
+        ],
+        // 2 bought at 120 and 1 at 100 for certain; the perhaps-bought don't count.
+        sales: [
+          {
+            itemId: 5,
+            soldQty: 3,
+            byPrice: [
+              [120, 2, 5],
+              [100, 1, 0],
+            ],
+          },
+        ],
+      });
+    await snap(1, 100, false);
+    await snap(20, 200, true);
+    // Sold out: one bought at 110, none left listed. It still counts.
+    await writeAggregatedSnapshot(db.sql, {
+      house: 8,
+      fetchedAt: at(21),
+      salesWindowS: 3600,
+      salesByPrice: true,
+      prices: [{ itemId: 6, minPrice: 1, quantity: 1 }],
+      sales: [{ itemId: 5, soldQty: 1, byPrice: [[110, 1, 0]] }],
+    });
+
+    // 30 days back from here is part way into that day: nothing of it yet.
+    await pruneHistory(db.sql, new Date('2026-11-02T05:00:00Z'));
+    expect(await db.sql`select 1 from ah_item_prices_daily where house = 8`).toHaveLength(0);
+
+    await pruneHistory(db.sql, new Date('2026-11-03T05:00:00Z'));
+    expect(
+      await db.sql`select avg_min_price, p10_price, median_price, p90_price, avg_price, sure_qty, sure_value
+        from ah_item_prices_daily where house = 8 and item_id = 5`,
+    ).toEqual([
+      // A stat only the second hour had is its value, not halved by the hour without it.
+      { avg_min_price: 150, p10_price: 160, median_price: 400, p90_price: 600, avg_price: 400, sure_qty: 7, sure_value: 790 },
+    ]);
+  });
 });

@@ -107,6 +107,7 @@ test('recipe page: what it makes, and where every ingredient comes from', async 
     .locator('tbody tr')
     .filter({ has: page.getByText('Swiftthistle', { exact: true }) })
     .getByRole('link')
+    .filter({ hasNotText: 'Swiftthistle' }) // its own name links to its price history
     .first()
     .click();
   await expect(item('Swiftthistle')).toContainText('Sometimes from Mageroyal');

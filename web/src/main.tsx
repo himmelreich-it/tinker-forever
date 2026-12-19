@@ -11,6 +11,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout, useProfessions } from './Layout.tsx';
 import { Flips } from './pages/Flips.tsx';
 import { Gathering } from './pages/Gathering.tsx';
+import { ItemPrices } from './pages/ItemPrices.tsx';
 import { Materials } from './pages/Materials.tsx';
 import { RecipeDetail } from './pages/RecipeDetail.tsx';
 import { Recipes } from './pages/Recipes.tsx';
@@ -45,6 +46,7 @@ createRoot(root).render(
           <Route path="recipes/:slug/:id" element={<RecipeDetail />} />
           <Route path="skills/:slug" element={<SkillLevels />} />
           <Route path="gathering/:slug" element={<Gathering />} />
+          <Route path="items/:id" element={<ItemPrices />} />
           <Route path="materials" element={<Materials />} />
           <Route path="flips" element={<Flips />} />
           <Route path="trader" element={<Trader />} />

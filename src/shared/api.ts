@@ -418,3 +418,30 @@ export interface SimulationSources {
   own: { days: number };
   imported: { days: number; items: number } | null;
 }
+
+/** One AH snapshot of one item. Prices in copper; null where unknown or nothing was listed. */
+export interface PricePoint {
+  /** ISO 8601. */
+  at: string;
+  min: number | null;
+  p10: number | null;
+  /** Quantity-weighted over the listings; avg leaves out the dearest 10% of units. */
+  median: number | null;
+  avg: number | null;
+  p90: number | null;
+  /** Units listed; 0 when none were. */
+  listed: number;
+  /** Mean price of the units certainly bought in the 24 hours up to here; null when none were, or sales by price weren't recorded. */
+  paid: number | null;
+}
+
+export const PRICE_DAYS = [7, 30] as const;
+export type PriceDays = (typeof PRICE_DAYS)[number];
+
+export interface ItemPricesResponse {
+  data: DataInfo;
+  item: { id: number; name: string | null; quality: number | null };
+  days: PriceDays;
+  /** Every snapshot of the main house in those days, oldest first. */
+  points: PricePoint[];
+}

@@ -7,6 +7,7 @@ import type { Db } from '../db/client.ts';
 import type {
   FlipsResponse,
   GatheringResponse,
+  ItemPricesResponse,
   MarketSearchResponse,
   MaterialsResponse,
   Profession,
@@ -20,8 +21,10 @@ import type {
   StatusResponse,
   TraderResponse,
 } from '../shared/api.ts';
+import { PRICE_DAYS, type PriceDays } from '../shared/api.ts';
 import { isGathering } from '../shared/gathering.ts';
 import { LIMITS } from '../shared/trading.ts';
+import { itemPrices } from './item-prices.ts';
 import { loadMarket } from './market.ts';
 import { flips, foreverdbUsageToday, gathering, loadRanks, materials, sourceStatus } from './pages.ts';
 import { dataInfo, listProfessions, recipeRows } from './queries.ts';
@@ -160,6 +163,15 @@ export async function buildApp({
     if (!isGathering(p)) return reply.code(404).send({ error: `${p.name} is not a gathering profession` });
     const g = await gathering(sql, p, now());
     return { data: dataInfo(g.settings, g.market), profession: p, nodes: g.nodes, bestZones: g.bestZones } satisfies GatheringResponse;
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { days?: unknown } }>('/api/items/:id/prices', async (req, reply) => {
+    const id = /^[1-9]\d{0,8}$/.test(req.params.id) ? Number(req.params.id) : null;
+    const days = PRICE_DAYS.find((d) => String(d) === (req.query.days ?? '30'));
+    if (days === undefined) return reply.code(400).send({ error: `days: one of ${PRICE_DAYS.join(', ')}` });
+    const found = id === null ? null : await itemPrices(sql, id, days satisfies PriceDays, now());
+    if (!found) return reply.code(404).send({ error: 'unknown item' });
+    return { data: dataInfo(found.settings, found.market), item: found.item, days, points: found.points } satisfies ItemPricesResponse;
   });
 
   app.get('/api/materials', async () => {

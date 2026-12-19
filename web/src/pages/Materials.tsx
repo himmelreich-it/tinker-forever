@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Material, MaterialKind, MaterialsResponse } from '../../../src/shared/api.ts';
 import { useApi } from '../api.ts';
 import { approxPerDay, DataBanner, Failed, Loading, Money, ScrollBox, SnapshotLine } from '../ui.tsx';
+import { ItemLink } from './ItemLink.tsx';
 import { RecipeLink } from './RecipeLink.tsx';
 
 const KINDS: ['all' | MaterialKind, string][] = [
@@ -84,7 +85,9 @@ export function Materials() {
                 <tr key={m.itemId}>
                   <td>
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontWeight: 700 }}>{m.name ?? `Item ${m.itemId}`}</span>
+                      <ItemLink id={m.itemId}>
+                        <span style={{ fontWeight: 700 }}>{m.name ?? `Item ${m.itemId}`}</span>
+                      </ItemLink>
                       <span className="muted" style={{ fontSize: 12 }}>
                         {KIND_LABEL[m.kind]}
                       </span>
