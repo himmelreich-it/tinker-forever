@@ -103,6 +103,9 @@ describe('sample data through the API', () => {
     ]);
     expect(body.flips[0]?.needs).toEqual({ profession: 'alchemy', professionName: 'Alchemy', skill: 25 });
     expect(body.flips[1]?.needs).toBeNull();
+    // What a craft flip buys, to link each to its price history; a direct flip buys the item itself.
+    expect(body.flips[0]?.reagents.map((g) => g.name)).toEqual(['Mageroyal', 'Silverleaf', 'Empty Vial']);
+    expect(body.flips[1]?.reagents).toEqual([]);
     expect(body.alerts).toEqual({ enabled: false, minProfit: 5000 });
   });
 

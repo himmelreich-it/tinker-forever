@@ -56,6 +56,9 @@ const FISH: Herb[] = [
   [6308, 'Raw Bristle Whisker Catfish', 420, 40, 90, 4],
 ];
 
+// Bought for the direct vendor flip: [id, name, AH price, sold per day, listed, vendor sell]
+const FLIP_GOODS: Herb[] = [[4338, 'Mageweave Cloth', 130, 200, 400, 250]];
+
 // [fish, skill, [zone, catch chance in percent, caught in Forever]]
 const FISH_WATERS: [string, number, [string, number, number][]][] = [
   [
@@ -593,7 +596,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
   await clearData(sql);
 
   const items: ItemRecord[] = [
-    ...[...HERBS, ...FISH].map(([id, name, , , , sell]) => ({
+    ...[...HERBS, ...FISH, ...FLIP_GOODS].map(([id, name, , , , sell]) => ({
       id,
       name,
       quality: 1,
@@ -734,7 +737,7 @@ export async function seedSampleData(sql: Db, now: Date): Promise<void> {
 
   // A week of hourly snapshots, the newest 12 minutes before `now`.
   const market: [number, number, number, number][] = [
-    ...[...HERBS, ...FISH].map(([id, , price, sold, listed]): [number, number, number, number] => [id, price, sold, listed]),
+    ...[...HERBS, ...FISH, ...FLIP_GOODS].map(([id, , price, sold, listed]): [number, number, number, number] => [id, price, sold, listed]),
     ...POTIONS.map(([, , id, , , , price, , sold, listed]): [number, number, number, number] => [id, price, sold, listed]),
     ...TRADE_GOODS.map(([id, , , price, sold, listed, fall]): [number, number, number, number] => [
       id,

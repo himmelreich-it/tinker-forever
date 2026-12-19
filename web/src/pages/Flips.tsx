@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FlipsResponse } from '../../../src/shared/api.ts';
 import { putSettings, useApi } from '../api.ts';
 import { ago, DataBanner, Failed, Loading, Money, ScrollBox, SnapshotLine, Switch } from '../ui.tsx';
+import { ItemLink } from './ItemLink.tsx';
 
 const MODES: ['all' | 'direct' | 'craft', string][] = [
   ['all', 'All'],
@@ -83,10 +84,23 @@ export function Flips() {
                 <tr key={`${f.kind}:${f.itemId}`}>
                   <td style={{ minWidth: 240 }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      <span style={{ fontWeight: 700 }}>{f.name}</span>
+                      <span style={{ fontWeight: 700 }}>{f.kind === 'direct' ? <ItemLink id={f.itemId}>{f.name}</ItemLink> : f.name}</span>
                       <span className="muted" style={{ fontSize: 12 }}>
                         {f.detail}
                       </span>
+                      {f.reagents.length ? (
+                        <span className="muted" style={{ fontSize: 12 }}>
+                          Price history:{' '}
+                          {f.reagents.map((g, i) => (
+                            <span key={g.itemId}>
+                              {i ? ', ' : null}
+                              <ItemLink id={g.itemId} className="underlined">
+                                {g.name ?? `Item ${g.itemId}`}
+                              </ItemLink>
+                            </span>
+                          ))}
+                        </span>
+                      ) : null}
                     </div>
                   </td>
                   <td className="num">
